@@ -36,7 +36,7 @@ Every project — its data, symbology, and layout — is stored in your browser 
 
 Only the project you have open is kept in memory, with the datasets its layers use; the others stay in browser storage until you open, copy, export or merge them. This keeps the app light on laptops with little memory, however many projects and datasets you have.
 
-Because storage lives in the browser, it's tied to that browser on that computer. On a shared machine, download a project file (**⚙ → Download project file**, or **Export files… → Project file**) or a full project archive before you leave. Importing it elsewhere (Home → Import project file) restores everything, including the datasets it uses.
+Because storage lives in the browser, it's tied to that browser on that computer. On a shared machine, download a project file (**⚙ → Download project file**, or **Export files… → Project file**) or a full project archive before you leave. Importing it elsewhere (Home → Import project file) restores everything, including the datasets it uses. The same button also opens a project archive (.zip), and if you choose a data file (GeoJSON, zipped shapefile, CSV, Excel, KML/KMZ or GPX) it offers to start a new project with it.
 
 **One tab at a time.** Two open copies of Map-O-Matic in the same browser would overwrite each other's work, since whichever saves last wins. A second tab therefore shows a notice instead of the app; **Use this tab instead** makes the first tab save and pause, and the second takes over. Share links, shared atlases and phone forms are read-only and open in any number of tabs.
 

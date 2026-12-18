@@ -1614,7 +1614,7 @@ html[data-theme=dark] .stats-table td{border-bottom:1px solid #373b41;}
       <h2>Your projects</h2>
       <div style="display:flex;gap:8px;">
         <button class="btn" id="homeNewBtn">+ New project</button>
-        <button class="btn secondary" id="homeImportBtn">Import project file</button>
+        <button class="btn secondary" id="homeImportBtn" title="Open a saved project (.json), or start a new project from a data file">Import project file</button>
       </div>
     </div>
     <div class="home-tabs">
@@ -1942,7 +1942,7 @@ html[data-theme=dark] .stats-table td{border-bottom:1px solid #373b41;}
       <p>Send the current map to Map Composer or the Atlas, share a live link, or export files: layout PDF/PNG/SVG, an interactive web map, data layers, or a whole project archive.</p>
     </div>
     <div class="help-step"><b>Keeping your work.</b>
-      <p>Projects live only in this browser. <b>⚙ → Save to a synced folder</b> makes <b>Save</b> also write them to a folder you already sync (OneDrive, Google Drive, Dropbox); otherwise export a project file now and then, and always on a shared computer. <b>⚙ → Log</b> lists every step you took, ready for a report. If a capture fails, it says so and your atlas or layout stays as it was. Data files over 50 MB ask before loading.</p>
+      <p>Projects live only in this browser. <b>⚙ → Save to a synced folder</b> makes <b>Save</b> also write them to a folder you already sync (OneDrive, Google Drive, Dropbox); otherwise export a project file now and then, and always on a shared computer. <b>Import project file</b> on the Home screen opens one again; give it a data file instead and it offers to start a new project. <b>⚙ → Log</b> lists every step you took, ready for a report. If a capture fails, it says so and your atlas or layout stays as it was. Data files over 50 MB ask before loading.</p>
     </div>
     <div class="help-step"><b>About.</b>
       <p>Map-O-Matic was created by <a href="https://www.jonathancinnamon.com" target="_blank" rel="noopener">Jonathan Cinnamon</a>. It is free and runs in your browser; your data stay on your computer. The page counts visits anonymously and sends nothing about you or your projects.</p>
@@ -2499,7 +2499,7 @@ html[data-theme=dark] .stats-table td{border-bottom:1px solid #373b41;}
 <input type="file" id="fileMakerData" accept=".geojson,.json,.csv,.txt,.zip,.xlsx,.xls,.kml,.kmz,.gpx" multiple hidden>
 <input type="file" id="fileMapImage" accept="image/*" hidden>
 <input type="file" id="fileLayoutImage" accept="image/*" hidden>
-<input type="file" id="fileProject" accept=".json" hidden>
+<input type="file" id="fileProject" accept=".json,.geojson,.csv,.txt,.zip,.xlsx,.xls,.kml,.kmz,.gpx" hidden>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.0/fabric.min.js" integrity="sha384-K2R7AzsJQPCDnhTlIEZr5pifaODgyx7XqbqkZMtLKzGJNo/Irtg9yU85F+1YwL8X" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha384-NElt3Op+9NBMCYaef5HxeJmU4Xeard/Lku8ek6hoPTvYkQPh3zLIrJP7KiRocsxO" crossorigin="anonymous"></script>
@@ -18000,7 +18000,7 @@ function tierClean(T){
     off:Array.isArray(T.off)?T.off.filter(x=>typeof x==='string'&&/^[a-z_]{1,40}$/.test(x)).slice(0,40):[], m0:+T.m0||0, m1:+T.m1||0};
 }
 /* ---------- v78: version label and one-tab guard ---------- */
-const MOM_VERSION='2.3.2 · Dec 2026';
+const MOM_VERSION='2.3.3 · Dec 2026';
 window.MOM_VERSION=MOM_VERSION;
 document.querySelectorAll('.mom-ver-tag').forEach(e=>e.textContent=MOM_VERSION);
 /* Two tabs of Map-O-Matic share one browser store, and the tab that saves last
@@ -22531,10 +22531,30 @@ function importProjectFile(file){
       idbPut('projects', rec).then(()=>{ toast('Project imported (upgraded from older format): '+rec.name); datasetsTrim(); })
         .catch(e=>{ projectsCache=projectsCache.filter(p=>p.id!==rec.id); storageErrorToast(e,'The project could not be imported'); renderHome(); renderProjectSwitcher(); });
       renderHome(); renderProjectSwitcher();
+    } else if(/^(FeatureCollection|Feature|Topology|GeometryCollection|(Multi)?(Point|LineString|Polygon))$/.test(data.type)){
+      importDataAsProject(file);      /* GeoJSON saved with a .json ending */
     } else {
-      toast('That file is not a Map-O-Matic project.');
+      toast('That file is not a Map-O-Matic project. To add data, open a project and use + Add data in Map Maker.', 6000);
     }
   });
+}
+/* 2.3.3: the Home button also takes data files (and a project archive), instead of refusing them */
+function homeImportFile(file){
+  const lower=file.name.toLowerCase();
+  if(lower.endsWith('.json')){ importProjectFile(file); return; }
+  if(!lower.endsWith('.zip')){ importDataAsProject(file); return; }
+  file.arrayBuffer().then(b=>JSZip.loadAsync(b)).then(z=>{
+    const k=Object.keys(z.files).find(n=>/\.mapomatic-project\.json$/i.test(n));
+    if(!k){ importDataAsProject(file); return; }
+    return z.file(k).async('blob').then(b=>importProjectFile(new File([b], k)));
+  }).catch(()=>toast('Could not read that zip file.'));
+}
+function importDataAsProject(file){
+  const name=file.name.replace(/\.[^.]+$/,'');
+  if(!window.confirm('“'+file.name+'” is a data file, not a saved project.\n\nStart a new project with it?')) return;
+  const go=()=>createProject(uniqueProjectName(name)).then(rec=>{ const p=openProject(rec.id); renderProjectSwitcher(); return p; })
+    .then(()=>setTimeout(()=>{ if(mkMap) mkMap.invalidateSize({pan:false}); handleMakerFile(file); }, 150));   /* measure the map first, so it zooms to the data */
+  if(currentProjectId) saveCurrentProject(false).then(go); else go();
 }
 function uniqueProjectName(name){
   let n=name, i=2;
@@ -22700,7 +22720,7 @@ document.getElementById('homeNewBtn').onclick=newProjectFlow;
 document.getElementById('homeImportBtn').onclick=()=>document.getElementById('fileProject').click();
 document.getElementById('fileProject').addEventListener('change', function(e){
   const f=e.target.files[0];
-  if(f) importProjectFile(f);
+  if(f) homeImportFile(f);
   e.target.value='';
 });
 document.querySelectorAll('.home-tab').forEach(btn=>{

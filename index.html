@@ -5056,7 +5056,8 @@ async function captureMapElement(el, scale, ignore, asCanvas){
   try{ mkDeclutterLabels(); }catch(_){}   /* v95: the capture has its own size, so overlapping labels are worked out for it */
   let snap;
   try{
-    snap=await html2canvas(el, Object.assign({useCORS:true, scale, logging:false}, ignore?{ignoreElements:ignore}:{},
+    snap=await html2canvas(el, Object.assign({useCORS:true, scale, logging:false,
+      ignoreElements:n=>n.id==='mkLoadReport' || !!(ignore && ignore(n))},   /* the load note sits inside the map frame, so it must never be captured */
       (shots.length||comp)? {backgroundColor:null} : {}));
   } finally {
     paneVis.forEach(([p,v])=>{ p.style.visibility=v; });
@@ -17986,7 +17987,7 @@ function tierClean(T){
     off:Array.isArray(T.off)?T.off.filter(x=>typeof x==='string'&&/^[a-z_]{1,40}$/.test(x)).slice(0,40):[], m0:+T.m0||0, m1:+T.m1||0};
 }
 /* ---------- v78: version label and one-tab guard ---------- */
-const MOM_VERSION='2.3 · Nov 2026';
+const MOM_VERSION='2.3.1 · Dec 2026';
 window.MOM_VERSION=MOM_VERSION;
 document.querySelectorAll('.mom-ver-tag').forEach(e=>e.textContent=MOM_VERSION);
 /* Two tabs of Map-O-Matic share one browser store, and the tab that saves last

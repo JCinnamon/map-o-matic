@@ -7353,7 +7353,7 @@ function renderHexLayer(lyr){
   const n=breaks.length+1;                     /* classes actually available */
   const cols=rampColors(st, n);
   const classOf=v=>{ if(v==null||!isFinite(v)) return -1; let i=0; while(i<breaks.length && v>breaks[i]) i++; return Math.min(i, n-1); };
-  const group=L.layerGroup();
+  const group=L.featureGroup();   /* 2.3.4: a feature group can be brought to the front, so the bins keep their place in the layer list */
   const vmax=Math.max(0, ...values);
   const popup=c=>'<b>'+esc(st.hexStat==='count'||!st.hexField ? 'Count' : (st.hexStat+' of '+st.hexField))+':</b> '+
       (c.value==null?'—':(Math.round(c.value*1000)/1000).toLocaleString())+'<br><span class="kv">'+c.n+' point'+(c.n===1?'':'s')+'</span>';
@@ -23092,7 +23092,7 @@ function roundGeom(g, dp){
    true boundaries gets them as a layer underneath (the attributes stay in the standalone copy,
    so an atlas can share that data with its other maps of the layer). */
 function embedLayersFor(lyr, compact){
-  const out=[], st=lyr.style, main=embedLayerData(lyr, compact);
+  const st=lyr.style, main=embedLayerData(lyr, compact), out=[main];
   if(st.mode==='carto' && main.carto && st.cartoGhost!==false){
     const cs={stroke:paintValue(st.cartoGhostColor||'#8a96ad'), w:0.8, so:0.7*lyr.opacity, fill:'#dfe4ec', fo:0.25*lyr.opacity, dash:null, nl:1, ni:1};
     out.push({name:'', geom:'polygon', fc:{type:'FeatureCollection', features:visibleFeatures(lyr).filter(f=>f.geometry&&/Polygon/.test(f.geometry.type)).map(f=>({
@@ -23100,7 +23100,7 @@ function embedLayersFor(lyr, compact){
   }
   delete main.carto; main.lbl=labelSpecFor(lyr);
   if(main.lbl && st.mode==='carto'){ main.lbl.p='c'; main.lbl.o=0; }   /* centred on the unit, as in Map Maker */
-  out.push(main); return out;
+  return out;
 }
 function embedLayerData(lyr, compact){
   const st=lyr.style;
@@ -23448,7 +23448,9 @@ function lblAnchor(lb){var d=Math.max(0,lb.o==null?8:lb.o);var P={c:['center',0,
 function label(f,layer,lb,li){if(!lb||!lb.f)return;if(((f.properties||{})._cs||{}).nl)return;var v=(f.properties||{})[lb.f];if(v==null||v==='')return;var a=lblAnchor(lb);layer.bindTooltip(E(v),{permanent:true,direction:a.direction,offset:a.offset,className:'cs-maplabel cs-lbl-'+li,opacity:1});}
 var group=L.featureGroup().addTo(map);
 ${layers.some(L2=>L2.heat)?momHeat.toString():''}
-LAYERS.forEach(function(L2,li){if(L2.heat){momHeat(L,map,L2.fc.features.map(function(f){var c=f.geometry.coordinates;return [c[1],c[0],((f.properties||{})._cs||{}).w];}),L2.heat);return;}var o=po(L2);var gj=L.geoJSON(L2.fc,Object.assign({style:function(f){return styleFn(f,li);},pointToLayer:function(f,ll){return ptLayer(f,ll,o);},onEachFeature:function(f,layer){popup(f,layer);label(f,layer,L2.lbl,li);}},o));gj.addTo(group);});
+var DRAW=LAYERS.map(function(x,i){return [x,i];}).reverse(); /* the list is top first: draw from the bottom up */
+DRAW.forEach(function(d){var L2=d[0],li=d[1];if(L2.heat)return;var o=po(L2);var gj=L.geoJSON(L2.fc,Object.assign({style:function(f){return styleFn(f,li);},pointToLayer:function(f,ll){return ptLayer(f,ll,o);},onEachFeature:function(f,layer){popup(f,layer);label(f,layer,L2.lbl,li);}},o));gj.addTo(group);});
+LAYERS.forEach(function(L2){if(L2.heat){momHeat(L,map,L2.fc.features.map(function(f){var c=f.geometry.coordinates;return [c[1],c[0],((f.properties||{})._cs||{}).w];}),L2.heat);}});
 if(SW){(function(){var mc=map.getContainer(),bar=document.createElement('div');bar.className='cs-swbar';bar.innerHTML='<div class="cs-swh" role="slider" tabindex="0" aria-label="Compare divider">⇆</div>';mc.appendChild(bar);
 [['l',SW.ln],['r',SW.rn]].forEach(function(t){if(!t[1])return;var d=document.createElement('div');d.className='cs-swtag '+t[0];d.textContent=t[0]==='l'?'◀ '+t[1]:t[1]+' ▶';mc.appendChild(d);});
 function clip(){var s=map.getSize(),x=Math.round(s.x*SW.x),nw=map.containerPointToLayerPoint([0,0]),se=map.containerPointToLayerPoint(s),cx=map.containerPointToLayerPoint([x,0]).x;map.getPane('swL').style.clip='rect('+nw.y+'px,'+cx+'px,'+se.y+'px,'+nw.x+'px)';map.getPane('swR').style.clip='rect('+nw.y+'px,'+se.x+'px,'+se.y+'px,'+cx+'px)';bar.style.left=x+'px';}
@@ -23848,14 +23850,14 @@ function svOpenGlobe(mapDiv, payload, groups){
     center:[svNum((g.c||[])[0],0,-180,180), svNum((g.c||[])[1],20,-85,85)], zoom:svNum(g.z,1.5,0,20), bearing:svNum(g.br,0,-360,360), pitch:svNum(g.pt,0,0,85), attributionControl:{compact:true}}); }
   catch(_){ host.remove(); return; }
   glbAttachImages(map);
-  const cols=groups.map((d,i)=>({i, col:glbCollect([d.g], {id:'s'+i, props:f=>Object.assign({}, (f&&f.properties)||{}), lbl:d.lbl&&d.lbl.f}),
+  const cols=groups.map((d,i)=>({i, sg:d.sg, col:glbCollect([d.g], {id:'s'+i, props:f=>Object.assign({}, (f&&f.properties)||{}), lbl:d.lbl&&d.lbl.f}),
     lbl:d.lbl?{f:d.lbl.f, s:svNum(d.lbl.s,11,4,72), c:safeColor(d.lbl.c,'#22293a'), b:d.lbl.b?1:0, h:d.lbl.h?1:0}:null}));
   let ids=[];
   const addAll=()=>{ try{ map.setProjection({type:'globe'}); }catch(_){}
     const k=map.__bk||bk; if(BASEMAPS[k]&&BASEMAPS[k].ohm) momOhmYear(map, svBmo.year);
     momStackGlobe(map, svStack.filter(x=>x.t==='tiles'||x.t==='hill'));
     if(svBmo.bop<1) momGlobeFade(map, svBmo.bop, svBmo.paper);
-    ids=[]; const TG=[]; cols.forEach(d=>{ try{ const got=glbAddLayer(map, 's'+d.i, d.col, d.lbl); ids.push(...got); TG.push({sg:(payload.layers[d.i]||{}).sg, ids:got}); }catch(_){} }); if(svParts) applyPartsTo(map, svParts);
+    ids=[]; const TG=[]; cols.forEach(d=>{ try{ const got=glbAddLayer(map, 's'+d.i, d.col, d.lbl); ids.push(...got); TG.push({sg:d.sg, ids:got}); }catch(_){} }); if(svParts) applyPartsTo(map, svParts);
     try{ momGlobeTiers(map, tierClean(payload.tiers), TG); }catch(_){} };
   let done=false; const tryAdd=()=>{ if(done||!glbStyleReady(map)) return; done=true; addAll(); };
   map.on('load', tryAdd); map.on('styledata', tryAdd); const poll=setInterval(()=>{ if(done) clearInterval(poll); else tryAdd(); }, 200);
@@ -23891,13 +23893,14 @@ async function enterShareViewer(){
     svTO=momTiers(L, svMap, tierClean(payload.tiers), (bm0&&bm0.kind==='vector'&&gl0)?bm0.style:null, gl0); svTierRefresh(); }catch(_){}
   if(svBmo.bop<1){ svMap.getPane('tilePane').style.opacity=String(svBmo.bop); } if(svBmo.bop<1||!BASEMAPS[payload.basemap]||svParts.background===false) svMap.getContainer().style.background=svBmo.paper;
   const group=L.featureGroup().addTo(svMap), svGroups=[], svHeats=[], svHeatB=[];
-  (payload.layers||[]).forEach((L2,li)=>{
+  /* 2.3.4: the list is top first, so draw from the bottom up */
+  (payload.layers||[]).map((L2,li)=>[L2,li]).reverse().forEach(([L2,li])=>{
     if(L2.lbl) svInjectLabelCss(li, L2.lbl);
-    if(L2.heat){ const q=svHeat(L2); q.pts.forEach(p=>svHeatB.push([p[0],p[1]])); svHeats.push(q); svGroups.push({g:L.heatLayer?L.heatLayer(q.pts,{radius:q.h.r, blur:q.h.b, minOpacity:q.h.m, gradient:q.h.g}):null, lbl:null}); return; }
+    if(L2.heat){ const q=svHeat(L2); q.pts.forEach(p=>svHeatB.push([p[0],p[1]])); svHeats.push(q); svGroups.push({g:L.heatLayer?L.heatLayer(q.pts,{radius:q.h.r, blur:q.h.b, minOpacity:q.h.m, gradient:q.h.g}):null, lbl:null, sg:L2.sg}); return; }
     const o=svTO([0,1,2].includes(L2.sg)?L2.sg:null);
     const g=L.geoJSON(L2.fc,Object.assign({style:f=>svStyleFn(f,li), pointToLayer:(f,ll)=>svPtLayer(f,ll,o),
       onEachFeature:(f,layer)=>{ svPopup(f,layer); svBindLabel(f,layer,L2.lbl,li); }}, o)).addTo(group);
-    svGroups.push({g, lbl:L2.lbl});
+    svGroups.push({g, lbl:L2.lbl, sg:L2.sg});
   });
   try{ const b=group.getBounds(); svHeatB.forEach(p=>b.extend(p)); if(b.isValid()) svMap.fitBounds(b,{padding:[24,24]}); }catch(_){}
   svHeats.forEach(q=>momHeat(L, svMap, q.pts, q.h));

@@ -7353,7 +7353,7 @@ function renderHexLayer(lyr){
   const n=breaks.length+1;                     /* classes actually available */
   const cols=rampColors(st, n);
   const classOf=v=>{ if(v==null||!isFinite(v)) return -1; let i=0; while(i<breaks.length && v>breaks[i]) i++; return Math.min(i, n-1); };
-  const group=L.layerGroup();
+  const group=L.featureGroup();   /* 2.3.4: a feature group can be brought to the front, so the bins keep their place in the layer list */
   const vmax=Math.max(0, ...values);
   const popup=c=>'<b>'+esc(st.hexStat==='count'||!st.hexField ? 'Count' : (st.hexStat+' of '+st.hexField))+':</b> '+
       (c.value==null?'—':(Math.round(c.value*1000)/1000).toLocaleString())+'<br><span class="kv">'+c.n+' point'+(c.n===1?'':'s')+'</span>';
@@ -7364,7 +7364,7 @@ function renderHexLayer(lyr){
       if(c.value==null||!isFinite(c.value)||c.value<=0) return;
       const cx=c.ring.reduce((a,p)=>a+p[0],0)/c.ring.length, cy=c.ring.reduce((a,p)=>a+p[1],0)/c.ring.length;
       L.circleMarker([cy,cx],{radius:maxR*Math.sqrt(c.value/Math.max(1e-9,vmax)), color:st.strokeColor||'#333',
-        weight:isNoColour(st.strokeColor)?0:(+st.strokeWeight||0), fillColor:paintValue(st.color), fillOpacity:(st.fillOpacity==null?0.8:st.fillOpacity)*lyr.opacity, opacity:lyr.opacity})
+        weight:isNoColour(st.strokeColor)?0:(+st.strokeWeight||0), fillColor:paintValue(st.color), fillOpacity:(st.fillOpacity==null?0.8:st.fillOpacity)*lyr.opacity, opacity:lyr.opacity, momCell:c})
         .bindPopup(()=>popup(c)).addTo(group);
     });
     if(st.hexShowCells!==false) cells.forEach(c=>L.polygon(c.ring.map(p=>[p[1],p[0]]),{color:'#9aa6bd', weight:0.5, fill:false, opacity:0.6*lyr.opacity, interactive:false}).addTo(group));
@@ -7376,7 +7376,7 @@ function renderHexLayer(lyr){
       L.polygon(c.ring.map(p=>[p[1],p[0]]), {
         color: isNoColour(st.strokeColor)? fill : paintValue(st.strokeColor),
         weight: isNoColour(st.strokeColor)? 0 : (+st.strokeWeight||0),
-        fillColor: fill, fillOpacity:(st.fillOpacity==null?0.8:st.fillOpacity)*lyr.opacity, opacity:lyr.opacity
+        fillColor: fill, fillOpacity:(st.fillOpacity==null?0.8:st.fillOpacity)*lyr.opacity, opacity:lyr.opacity, momCell:c
       }).bindPopup(()=>popup(c)).addTo(group);
     });
   }
@@ -18000,7 +18000,7 @@ function tierClean(T){
     off:Array.isArray(T.off)?T.off.filter(x=>typeof x==='string'&&/^[a-z_]{1,40}$/.test(x)).slice(0,40):[], m0:+T.m0||0, m1:+T.m1||0};
 }
 /* ---------- v78: version label and one-tab guard ---------- */
-const MOM_VERSION='2.3.3 · Dec 2026';
+const MOM_VERSION='2.3.4 · Dec 2026';
 window.MOM_VERSION=MOM_VERSION;
 document.querySelectorAll('.mom-ver-tag').forEach(e=>e.textContent=MOM_VERSION);
 /* Two tabs of Map-O-Matic share one browser store, and the tab that saves last
@@ -23052,6 +23052,14 @@ function captureMakerMap(){
    a legend and an open basemap. Because the styling is precomputed, the file
    doesn't need any of Map-O-Matic's engine — it just reads the baked styles.
    The result is hostable anywhere and embeddable via an <iframe>. */
+/* 2.3.4: draws a baked heatmap layer. Self-contained: also written into exported maps with
+   .toString(). The library can't draw on a map with no size, so it waits until there is one. */
+function momHeat(L, map, pts, h){
+  if(!L.heatLayer || !pts.length) return null;
+  var hl=L.heatLayer(pts, {radius:h.r, blur:h.b, max:1, maxZoom:h.z, minOpacity:h.m, gradient:h.g});
+  var add=function(){ var s=map.getSize(); if(!s.x||!s.y||map.hasLayer(hl)) return; map.off('resize',add); try{ hl.addTo(map); }catch(e){} };
+  map.on('resize',add); add(); return hl;
+}
 /* compact=true is for the share link, which runs inside Map-O-Matic and so can
    rebuild a symbol from its name — storing the marker name (a few bytes) instead
    of a full SVG string on every feature. The standalone embed file has no engine,
@@ -23080,8 +23088,57 @@ function roundGeom(g, dp){
   const rnd=a=>Array.isArray(a[0]) ? a.map(rnd) : [Math.round(a[0]*m)/m, Math.round(a[1]*m)/m];
   try{ return {type:g.type, coordinates:rnd(g.coordinates)}; }catch(_){ return g; }
 }
+/* 2.3.4: the layers an export draws for one map layer. Usually one; a cartogram that shows its
+   true boundaries gets them as a layer underneath (the attributes stay in the standalone copy,
+   so an atlas can share that data with its other maps of the layer). */
+function embedLayersFor(lyr, compact){
+  const st=lyr.style, main=embedLayerData(lyr, compact), out=[main];
+  if(st.mode==='carto' && main.carto && st.cartoGhost!==false){
+    const cs={stroke:paintValue(st.cartoGhostColor||'#8a96ad'), w:0.8, so:0.7*lyr.opacity, fill:'#dfe4ec', fo:0.25*lyr.opacity, dash:null, nl:1, ni:1};
+    out.push({name:'', geom:'polygon', fc:{type:'FeatureCollection', features:visibleFeatures(lyr).filter(f=>f.geometry&&/Polygon/.test(f.geometry.type)).map(f=>({
+      type:'Feature', properties:Object.assign({}, compact?null:f.properties, {_cs:cs}), geometry:compact?roundGeom(f.geometry,5):f.geometry}))}});
+  }
+  delete main.carto; main.lbl=labelSpecFor(lyr);
+  if(main.lbl && st.mode==='carto'){ main.lbl.p='c'; main.lbl.o=0; }   /* centred on the unit, as in Map Maker */
+  return out;
+}
 function embedLayerData(lyr, compact){
   const st=lyr.style;
+  /* 2.3.4: heatmap, hexbin and cartogram layers draw shapes of their own, so bake those.
+     A heatmap travels as its points plus the settings the viewer needs to draw it */
+  if(st.mode==='heat'){
+    const h=renderHeatLayer(lyr);
+    if(h){
+      const o=h.options, mz=mkMap?mkMap.getMaxZoom():19, pts=h._latlngs; let k=0;
+      const feats=visibleFeatures(lyr).filter(f=>f.geometry).map(f=>{
+        const pt=f.geometry.type==='Point'; let c=pt?f.geometry.coordinates:null; if(!pt){ try{ c=turf.center(f).geometry.coordinates; }catch(_){} } if(!c) return null;
+        const w=pts[k]?pts[k][2]:1; k++;
+        return {type:'Feature', properties:Object.assign({}, compact?null:f.properties, {_cs:{t:'h', w:Math.round(w*1e4)/1e4}}),
+          geometry:compact?{type:'Point', coordinates:[Math.round(c[0]*1e5)/1e5, Math.round(c[1]*1e5)/1e5]}:(pt?f.geometry:{type:'Point', coordinates:c})};
+      }).filter(Boolean);
+      return {name:lyr.name, geom:'point', heat:{r:o.radius, b:o.blur, g:o.gradient, m:o.minOpacity, z:isFinite(mz)?mz:99}, fc:{type:'FeatureCollection', features:feats}};
+    }
+  }
+  if(st.mode==='hex'){
+    const g=renderHexLayer(lyr), feats=[], rd=v=>compact?Math.round(v*1e5)/1e5:v;
+    const key=(st.hexStat==='count'||!st.hexField)?'Count':(st.hexStat+' of '+st.hexField);
+    if(g) g.eachLayer(l=>{ const o=l.options, c=o.momCell;
+      const cs={stroke:o.color, w:o.weight, so:o.opacity, fill:o.fillColor||'#cccccc', fo:o.fillOpacity, nl:1}, props={};
+      if(c){ props[key]=c.value==null?null:Math.round(c.value*1000)/1000; if(key!=='Count') props.Points=c.n; }
+      props._cs=cs;
+      if(l instanceof L.CircleMarker){ const ll=l.getLatLng(); cs.t='c'; cs.r=o.radius; feats.push({type:'Feature', properties:props, geometry:{type:'Point', coordinates:[rd(ll.lng), rd(ll.lat)]}}); return; }
+      const ring=l.getLatLngs()[0].map(p=>[rd(p.lng), rd(p.lat)]); ring.push(ring[0]);
+      /* the cell outlines around proportional circles are lines, so they don't take the circles' clicks */
+      feats.push({type:'Feature', properties:props, geometry:c?{type:'Polygon', coordinates:[ring]}:{type:'LineString', coordinates:ring}});
+    });
+    return {name:lyr.name, geom:'polygon', fc:{type:'FeatureCollection', features:feats}};
+  }
+  if(st.mode==='carto'){
+    const cfc=cartogramFC(lyr);
+    cartoPrepColors(lyr);
+    if(cfc) return {name:lyr.name, geom:'polygon', carto:1, fc:{type:'FeatureCollection', features:cfc.features.map(f=>({
+      type:'Feature', properties:Object.assign({}, f.properties, {_cs:bakeFeatureStyle(lyr,f,compact)}), geometry:compact?roundGeom(f.geometry,5):f.geometry}))}};
+  }
   /* dot-density draws as scattered points, so bake it that way */
   if(lyr.geom==='polygon' && st.mode==='dot'){
     const dots=dotDensityPoints(lyr).map(([lat,lng])=>({type:'Feature',
@@ -23141,7 +23198,7 @@ function embedSnapshot(){
   }
   if(projActive) return projSnapshot();
   const T1=stackTierSpec();
-  const layers=mkLayers.filter(l=>l.visible).map(l=>{ const d=embedLayerData(l); d.lbl=labelSpecFor(l); d.id=l.id; d.sg=tierOfLayer(l,T1); return d; }).filter(d=>d.fc.features.length);
+  const layers=mkLayers.filter(l=>l.visible).flatMap(l=>embedLayersFor(l).map(d=>{ d.id=l.id; d.sg=tierOfLayer(l,T1); return d; })).filter(d=>d.fc.features.length);
   let view={c:[20,0], z:2, b:null};
   if(mkMap){ const c=mkMap.getCenter(), b=mkMap.getBounds(); view={c:[c.lat,c.lng], z:mkMap.getZoom(), b:[[b.getSouth(),b.getWest()],[b.getNorth(),b.getEast()]]}; }
   return {layers, view, legendHtml:embedLegendHtml(), layerIds:mkLayers.filter(l=>l.visible).map(l=>l.id), swipe:swipeSnap(), partsOff:partsOff(), stack:clone(mkBmStack), bmo:Object.assign({}, mkBmo), tiers:T1};
@@ -23386,11 +23443,14 @@ var SW=${JSON.stringify(SW)},PO={};
 if(SW){['swL','swR'].forEach(function(n){var p=map.createPane(n),id=n==='swL'?SW.left:SW.right,z=410;if(TIERS&&TIERS.split){LAYERS.forEach(function(x){if(x.id===id&&x.sg!=null)z=TIERS.zs[x.sg]+5;});}p.style.zIndex=z;PO[n]={pane:n,renderer:L.canvas({pane:n,padding:0.5})};});}
 function po(L2){return (SW&&L2.id===SW.left)?PO.swL:(SW&&L2.id===SW.right)?PO.swR:TO(L2.sg);}
 function E(v){return (v==null?'':String(v)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
-function popup(f,layer){${opts.popups ? `var p=f.properties||{},r='';for(var k in p){if(k.charAt(0)==='_')continue;var v=p[k];r+='<tr><td class=\"k\">'+E(k)+'</td><td>'+((typeof v==='string'&&/^data:image\\/(jpeg|png|webp);base64,[A-Za-z0-9+\\/=]+$/.test(v))?'<img src=\"'+v+'\" alt=\"\" style=\"max-width:220px;max-height:200px;display:block\">':(typeof v==='string'&&/^data:audio\\/(webm|mp4|ogg|mpeg|aac|x-m4a|wav)(;[a-z0-9=.+-]+)*;base64,[A-Za-z0-9+\\/=]+$/.test(v))?'<audio controls preload=\"none\" src=\"'+v+'\" style=\"width:220px;height:34px;display:block\"></audio>':E(v))+'</td></tr>';}if(r)layer.bindPopup('<div class=\"cs-embed-popup\"><table>'+r+'</table></div>');` : ''}}
+function popup(f,layer){${opts.popups ? `var p=f.properties||{},r='';if((p._cs||{}).ni)return;for(var k in p){if(k.charAt(0)==='_')continue;var v=p[k];r+='<tr><td class=\"k\">'+E(k)+'</td><td>'+((typeof v==='string'&&/^data:image\\/(jpeg|png|webp);base64,[A-Za-z0-9+\\/=]+$/.test(v))?'<img src=\"'+v+'\" alt=\"\" style=\"max-width:220px;max-height:200px;display:block\">':(typeof v==='string'&&/^data:audio\\/(webm|mp4|ogg|mpeg|aac|x-m4a|wav)(;[a-z0-9=.+-]+)*;base64,[A-Za-z0-9+\\/=]+$/.test(v))?'<audio controls preload=\"none\" src=\"'+v+'\" style=\"width:220px;height:34px;display:block\"></audio>':E(v))+'</td></tr>';}if(r)layer.bindPopup('<div class=\"cs-embed-popup\"><table>'+r+'</table></div>');` : ''}}
 function lblAnchor(lb){var d=Math.max(0,lb.o==null?8:lb.o);var P={c:['center',0,0],n:['top',0,-d],s:['bottom',0,d],e:['right',d,0],w:['left',-d,0],ne:['right',d,-d],se:['right',d,d],nw:['left',-d,-d],sw:['left',-d,d]};var p=P[lb.p]||P.ne;return{direction:p[0],offset:[p[1],p[2]]};}
 function label(f,layer,lb,li){if(!lb||!lb.f)return;if(((f.properties||{})._cs||{}).nl)return;var v=(f.properties||{})[lb.f];if(v==null||v==='')return;var a=lblAnchor(lb);layer.bindTooltip(E(v),{permanent:true,direction:a.direction,offset:a.offset,className:'cs-maplabel cs-lbl-'+li,opacity:1});}
 var group=L.featureGroup().addTo(map);
-LAYERS.forEach(function(L2,li){var o=po(L2);var gj=L.geoJSON(L2.fc,Object.assign({style:function(f){return styleFn(f,li);},pointToLayer:function(f,ll){return ptLayer(f,ll,o);},onEachFeature:function(f,layer){popup(f,layer);label(f,layer,L2.lbl,li);}},o));gj.addTo(group);});
+${layers.some(L2=>L2.heat)?momHeat.toString():''}
+var DRAW=LAYERS.map(function(x,i){return [x,i];}).reverse(); /* the list is top first: draw from the bottom up */
+DRAW.forEach(function(d){var L2=d[0],li=d[1];if(L2.heat)return;var o=po(L2);var gj=L.geoJSON(L2.fc,Object.assign({style:function(f){return styleFn(f,li);},pointToLayer:function(f,ll){return ptLayer(f,ll,o);},onEachFeature:function(f,layer){popup(f,layer);label(f,layer,L2.lbl,li);}},o));gj.addTo(group);});
+LAYERS.forEach(function(L2){if(L2.heat){momHeat(L,map,L2.fc.features.map(function(f){var c=f.geometry.coordinates;return [c[1],c[0],((f.properties||{})._cs||{}).w];}),L2.heat);}});
 if(SW){(function(){var mc=map.getContainer(),bar=document.createElement('div');bar.className='cs-swbar';bar.innerHTML='<div class="cs-swh" role="slider" tabindex="0" aria-label="Compare divider">⇆</div>';mc.appendChild(bar);
 [['l',SW.ln],['r',SW.rn]].forEach(function(t){if(!t[1])return;var d=document.createElement('div');d.className='cs-swtag '+t[0];d.textContent=t[0]==='l'?'◀ '+t[1]:t[1]+' ▶';mc.appendChild(d);});
 function clip(){var s=map.getSize(),x=Math.round(s.x*SW.x),nw=map.containerPointToLayerPoint([0,0]),se=map.containerPointToLayerPoint(s),cx=map.containerPointToLayerPoint([x,0]).x;map.getPane('swL').style.clip='rect('+nw.y+'px,'+cx+'px,'+se.y+'px,'+nw.x+'px)';map.getPane('swR').style.clip='rect('+nw.y+'px,'+se.x+'px,'+se.y+'px,'+cx+'px)';bar.style.left=x+'px';}
@@ -23403,7 +23463,7 @@ clip();})();}
 ${opts.sync ? `(function(){var busy=0,user=0,t=null,c=map.getContainer();['pointerdown','wheel','keydown','touchstart'].forEach(function(n){c.addEventListener(n,function(){user=1;},{passive:true,capture:true});});
 window.addEventListener('message',function(e){var d=e.data;if(!d||!d.momView||e.source!==parent)return;busy=1;try{map.setView(d.momView.c,d.momView.z,{animate:false});}catch(x){}setTimeout(function(){busy=0;},80);});
 map.on('moveend',function(){if(busy||!user)return;clearTimeout(t);t=setTimeout(function(){var q=map.getCenter(),bb=map.getBounds();try{parent.postMessage({momMove:{c:[q.lat,q.lng],z:map.getZoom(),b:[[bb.getSouth(),bb.getWest()],[bb.getNorth(),bb.getEast()]]}},'*');}catch(x){}},40);});})();` : ''}
-${(opts.keepView && view.b) ? '' : `try{var b=group.getBounds();if(b.isValid())map.fitBounds(b,{padding:[24,24]});}catch(e){}`}
+${(opts.keepView && view.b) ? '' : `try{var b=group.getBounds();LAYERS.forEach(function(x){if(x.heat)x.fc.features.forEach(function(f){b.extend([f.geometry.coordinates[1],f.geometry.coordinates[0]]);});});if(b.isValid())map.fitBounds(b,{padding:[24,24]});}catch(e){}`}
 ${legendHtml ? (lgToggle
   ? `var lg=L.control({position:'bottomright'});lg.onAdd=function(){var w=L.DomUtil.create('div','cs-lgwrap');w.innerHTML='<div class="cs-legend" hidden></div><button type="button" class="cs-lgbtn" aria-expanded="false">Legend</button>';var p=w.firstChild,bt=w.lastChild;p.innerHTML=${JSON.stringify(legendHtml)};bt.onclick=function(){var o=p.hidden;p.hidden=!o;bt.setAttribute('aria-expanded',String(o));bt.textContent=o?'Hide legend':'Legend';};L.DomEvent.disableClickPropagation(w);L.DomEvent.disableScrollPropagation(w);return w;};lg.addTo(map);`
   : `var lg=L.control({position:'bottomright'});lg.onAdd=function(){var d=L.DomUtil.create('div','cs-legend');d.innerHTML=${JSON.stringify(legendHtml)};return d;};lg.addTo(map);`) : ''}`;
@@ -23420,6 +23480,7 @@ ${legendHtml ? (lgToggle
 <body>
 <div id="map"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha384-NElt3Op+9NBMCYaef5HxeJmU4Xeard/Lku8ek6hoPTvYkQPh3zLIrJP7KiRocsxO" crossorigin="anonymous"><\/script>
+${layers.some(L2=>L2.heat) ? `<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.heat/0.2.0/leaflet-heat.js" integrity="sha384-mFKkGiGvT5vo1fEyGCD3hshDdKmW3wzXW/x+fWriYJArD0R3gawT6lMvLboM22c0" crossorigin="anonymous"><\/script>` : ''}
 ${needGL ? `<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/5.6.1/maplibre-gl.css" integrity="sha384-Nq6PQ+9vJPvw7U/VfDELyrWoGQMsy0gi6QShhaSrGzkpF5KkM40csg2leky+YMTd" crossorigin="anonymous">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/5.6.1/maplibre-gl.min.js" integrity="sha384-Bf0u7y3B8VQ+pO0vwItSnb1fZsVZP6kqxIykY2Ay4nqTq35i85MGy5PB978dEDBD" crossorigin="anonymous"><\/script>
 <script src="https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.1.3/leaflet-maplibre-gl.js" integrity="sha384-LIxE/QjpJKC2A91yD40ZisdYtFbgAjl58jqpo9/MUZNgwhqsTfzwrTlqv6nDdzzB" crossorigin="anonymous"><\/script>` : ''}
@@ -23567,7 +23628,7 @@ function labelSpecFor(lyr){
           h:lb.halo?1:0, p:lb.position||'ne', o:lb.offset==null?8:lb.offset};
 }
 function buildSharePayload(){
-  const TS=stackTierSpec(); const layers=mkLayers.filter(l=>l.visible).map(l=>{ const d=embedLayerData(l, true); d.lbl=labelSpecFor(l); if(TS) d.sg=tierOfLayer(l,TS); return d; }).filter(d=>d.fc.features.length);
+  const TS=stackTierSpec(); const layers=mkLayers.filter(l=>l.visible).flatMap(l=>embedLayersFor(l, true).map(d=>{ if(TS) d.sg=tierOfLayer(l,TS); return d; })).filter(d=>d.fc.features.length);
   const view = mkMap ? {c:[+mkMap.getCenter().lat.toFixed(5), +mkMap.getCenter().lng.toFixed(5)], z:mkMap.getZoom()} : {c:[20,0], z:2};
   const rec=projectsCache.find(p=>p.id===currentProjectId);
   const out={v:21, title:(rec?rec.name:'Map'), basemap:mkBasemapKey, view, legend:embedLegendHtml(), layers, partsOff:partsOff()};
@@ -23701,7 +23762,7 @@ function svPtLayer(f,ll,o){ const s=f.properties._cs||{};
   }
   return L.circleMarker(ll,Object.assign({radius:svNum(s.r,5,0.5,200), color:safeColor(s.stroke,'#333'), weight:svNum(s.w,1,0,40), opacity:svNum(s.so,1,0,1),
     fillColor:safeColor(s.fill,'#3388ff'), fillOpacity:svNum(s.fo,0.8,0,1)}, o||{})); }
-function svPopup(f,layer){ const p=f.properties||{}; let r='';
+function svPopup(f,layer){ const p=f.properties||{}; let r=''; if((p._cs||{}).ni) return;
   for(const k in p){ if(k.charAt(0)==='_') continue; r+='<tr><td class="k">'+esc(k)+'</td><td>'+(isPhotoVal(p[k])?'<img src="'+p[k]+'" alt="" style="max-width:220px;max-height:200px;display:block;">':isAudioVal(p[k])?'<audio controls preload="none" src="'+p[k]+'" style="width:220px;height:34px;display:block;"></audio>':(p[k]==null?'':esc(String(p[k]))))+'</td></tr>'; }
   if(r) layer.bindPopup('<div class="sv-popup"><table>'+r+'</table></div>'); }
 /* labels carried across from Map Maker, with the same offset/position */
@@ -23723,6 +23784,13 @@ function svBindLabel(f, layer, lbl, li){
   const a=labelAnchor({position:lbl.p, offset:lbl.o});
   layer.bindTooltip(esc(v), {permanent:true, direction:a.direction, offset:a.offset,
     className:'cs-maplabel sv-label-'+li, opacity:1});
+}
+/* a heatmap from a share link, from checked values only */
+function svHeat(L2){
+  const h=L2.heat||{}, g={}; Object.keys(h.g||{}).slice(0,12).forEach(k=>{ const v=+k; if(v>=0&&v<=1) g[v]=safeColor(h.g[k],'#ff0000'); });
+  const pts=(((L2.fc||{}).features)||[]).map(f=>{ const c=(f&&f.geometry&&f.geometry.coordinates)||[]; return [+c[1], +c[0], svNum(((f.properties||{})._cs||{}).w,1,0,1)]; }).filter(p=>isFinite(p[0])&&isFinite(p[1]));
+  if(!Object.keys(g).length) g[1]='#ff0000';
+  return {pts, h:{r:svNum(h.r,25,1,200), b:svNum(h.b,15,0,200), z:svNum(h.z,19,0,99), m:svNum(h.m,0.25,0,1), g}};
 }
 let svMap=null, svBmLayers=[];
 let svBmo=bmoClean(null), svStack=[];
@@ -23782,14 +23850,14 @@ function svOpenGlobe(mapDiv, payload, groups){
     center:[svNum((g.c||[])[0],0,-180,180), svNum((g.c||[])[1],20,-85,85)], zoom:svNum(g.z,1.5,0,20), bearing:svNum(g.br,0,-360,360), pitch:svNum(g.pt,0,0,85), attributionControl:{compact:true}}); }
   catch(_){ host.remove(); return; }
   glbAttachImages(map);
-  const cols=groups.map((d,i)=>({i, col:glbCollect([d.g], {id:'s'+i, props:f=>Object.assign({}, (f&&f.properties)||{}), lbl:d.lbl&&d.lbl.f}),
+  const cols=groups.map((d,i)=>({i, sg:d.sg, col:glbCollect([d.g], {id:'s'+i, props:f=>Object.assign({}, (f&&f.properties)||{}), lbl:d.lbl&&d.lbl.f}),
     lbl:d.lbl?{f:d.lbl.f, s:svNum(d.lbl.s,11,4,72), c:safeColor(d.lbl.c,'#22293a'), b:d.lbl.b?1:0, h:d.lbl.h?1:0}:null}));
   let ids=[];
   const addAll=()=>{ try{ map.setProjection({type:'globe'}); }catch(_){}
     const k=map.__bk||bk; if(BASEMAPS[k]&&BASEMAPS[k].ohm) momOhmYear(map, svBmo.year);
     momStackGlobe(map, svStack.filter(x=>x.t==='tiles'||x.t==='hill'));
     if(svBmo.bop<1) momGlobeFade(map, svBmo.bop, svBmo.paper);
-    ids=[]; const TG=[]; cols.forEach(d=>{ try{ const got=glbAddLayer(map, 's'+d.i, d.col, d.lbl); ids.push(...got); TG.push({sg:(payload.layers[d.i]||{}).sg, ids:got}); }catch(_){} }); if(svParts) applyPartsTo(map, svParts);
+    ids=[]; const TG=[]; cols.forEach(d=>{ try{ const got=glbAddLayer(map, 's'+d.i, d.col, d.lbl); ids.push(...got); TG.push({sg:d.sg, ids:got}); }catch(_){} }); if(svParts) applyPartsTo(map, svParts);
     try{ momGlobeTiers(map, tierClean(payload.tiers), TG); }catch(_){} };
   let done=false; const tryAdd=()=>{ if(done||!glbStyleReady(map)) return; done=true; addAll(); };
   map.on('load', tryAdd); map.on('styledata', tryAdd); const poll=setInterval(()=>{ if(done) clearInterval(poll); else tryAdd(); }, 200);
@@ -23824,15 +23892,18 @@ async function enterShareViewer(){
   try{ const k0=BASEMAPS[payload.basemap]?payload.basemap:'ofm-positron', bm0=BASEMAPS[k0], gl0=svBmLayers[0]&&svBmLayers[0].getMaplibreMap ? svBmLayers[0].getMaplibreMap() : null;
     svTO=momTiers(L, svMap, tierClean(payload.tiers), (bm0&&bm0.kind==='vector'&&gl0)?bm0.style:null, gl0); svTierRefresh(); }catch(_){}
   if(svBmo.bop<1){ svMap.getPane('tilePane').style.opacity=String(svBmo.bop); } if(svBmo.bop<1||!BASEMAPS[payload.basemap]||svParts.background===false) svMap.getContainer().style.background=svBmo.paper;
-  const group=L.featureGroup().addTo(svMap), svGroups=[];
-  (payload.layers||[]).forEach((L2,li)=>{
+  const group=L.featureGroup().addTo(svMap), svGroups=[], svHeats=[], svHeatB=[];
+  /* 2.3.4: the list is top first, so draw from the bottom up */
+  (payload.layers||[]).map((L2,li)=>[L2,li]).reverse().forEach(([L2,li])=>{
     if(L2.lbl) svInjectLabelCss(li, L2.lbl);
+    if(L2.heat){ const q=svHeat(L2); q.pts.forEach(p=>svHeatB.push([p[0],p[1]])); svHeats.push(q); svGroups.push({g:L.heatLayer?L.heatLayer(q.pts,{radius:q.h.r, blur:q.h.b, minOpacity:q.h.m, gradient:q.h.g}):null, lbl:null, sg:L2.sg}); return; }
     const o=svTO([0,1,2].includes(L2.sg)?L2.sg:null);
     const g=L.geoJSON(L2.fc,Object.assign({style:f=>svStyleFn(f,li), pointToLayer:(f,ll)=>svPtLayer(f,ll,o),
       onEachFeature:(f,layer)=>{ svPopup(f,layer); svBindLabel(f,layer,L2.lbl,li); }}, o)).addTo(group);
-    svGroups.push({g, lbl:L2.lbl});
+    svGroups.push({g, lbl:L2.lbl, sg:L2.sg});
   });
-  try{ const b=group.getBounds(); if(b.isValid()) svMap.fitBounds(b,{padding:[24,24]}); }catch(_){}
+  try{ const b=group.getBounds(); svHeatB.forEach(p=>b.extend(p)); if(b.isValid()) svMap.fitBounds(b,{padding:[24,24]}); }catch(_){}
+  svHeats.forEach(q=>momHeat(L, svMap, q.pts, q.h));
   if(payload.globe && typeof maplibregl!=='undefined') svOpenGlobe(mapDiv, payload, svGroups);
   if(payload.legend){ const lg=L.control({position:'bottomright'}); lg.onAdd=()=>{ const d=L.DomUtil.create('div','sv-legend'); d.appendChild(sanitizeLegendHtml(payload.legend)); L.DomEvent.disableScrollPropagation(d); return d; }; lg.addTo(svMap); }
   const bmCtl=L.control({position:'topright'}); bmCtl.onAdd=()=>{

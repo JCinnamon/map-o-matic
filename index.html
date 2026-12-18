@@ -3533,6 +3533,7 @@ function initMakerMap(){
   mkMap = L.map('mk-map', {preferCanvas:true, trackResize:false}).setView([lv.lat, lv.lng], Math.max(1, Math.min(18, lv.z)));
   mkMap.on('moveend', ()=>{ try{ const sz=mkMap.getSize(); if(!sz.x||!sz.y) return; const c=mkMap.getCenter(); localStorage.setItem('mom-lastview', JSON.stringify({lat:+c.lat.toFixed(4), lng:+c.lng.toFixed(4), z:mkMap.getZoom()})); }catch(_){} });
   mkMap.on('moveend zoomend resize', ()=>mkDeclutterSoon());
+  mkMap.on('resize', ()=>setTimeout(mkFitBasemapGl, 80));
   window.__mkmap=mkMap;               /* debugging / automated-testing hook */
   L.control.scale({imperial:false}).addTo(mkMap);
   setBasemap(DEFAULT_BASEMAP);
@@ -3543,6 +3544,18 @@ function initMakerMap(){
   mapEl.addEventListener('drop', e=>{
     e.preventDefault();
     Array.from(e.dataTransfer.files||[]).forEach(handleMakerFile);
+  });
+}
+/* 2.3.2: a vector basemap made while the map is hidden starts at MapLibre's default 400 x 300,
+   and MapLibre ignores the first size change it sees. If that is the real one (a project opening
+   on a busy computer), the basemap stays in a corner of the map. So check it after each resize. */
+function mkFitBasemapGl(){
+  [...mkBasemapLayers, mkLabelsGL].forEach(l=>{
+    try{
+      const m=l&&l.getMaplibreMap&&l.getMaplibreMap(); if(!m) return;
+      const b=m.getContainer(), c=m.getCanvas();
+      if(b.clientWidth && (Math.abs(b.clientWidth-c.clientWidth)>1 || Math.abs(b.clientHeight-c.clientHeight)>1)){ m.resize(); l._update(); }
+    }catch(_){}
   });
 }
 /* ---------- previous / next view (v72) ----------
@@ -17987,7 +18000,7 @@ function tierClean(T){
     off:Array.isArray(T.off)?T.off.filter(x=>typeof x==='string'&&/^[a-z_]{1,40}$/.test(x)).slice(0,40):[], m0:+T.m0||0, m1:+T.m1||0};
 }
 /* ---------- v78: version label and one-tab guard ---------- */
-const MOM_VERSION='2.3.1 · Dec 2026';
+const MOM_VERSION='2.3.2 · Dec 2026';
 window.MOM_VERSION=MOM_VERSION;
 document.querySelectorAll('.mom-ver-tag').forEach(e=>e.textContent=MOM_VERSION);
 /* Two tabs of Map-O-Matic share one browser store, and the tab that saves last

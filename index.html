@@ -994,6 +994,7 @@
 
   /* ---------- attribute table window ---------- */
   #tableWin{background:var(--panel);border:1px solid var(--line);display:flex;flex-direction:column;min-height:0;}
+  body:not(.mod-maker) #tableWin{display:none;}   /* the table belongs to Map Maker */
   #tableWin.float{position:fixed;left:120px;top:120px;width:760px;height:420px;z-index:1100;
     border-radius:9px;box-shadow:0 14px 44px rgba(15,22,40,.32);overflow:hidden;}
   #tableWin.dock-bottom{position:relative;height:300px;width:auto;border-radius:0;border-left:none;border-right:none;
@@ -1952,7 +1953,7 @@ html[data-theme=dark] .stats-table td{border-bottom:1px solid #373b41;}
     <div class="help-pane hidden" data-hp="how">
       <div class="help-step"><b>Make a map of amounts (a choropleth)</b><ol class="help-ol"><li><b>+ Add data</b>: upload a file, or choose <b>Online sources</b>.</li><li>Click the layer, then in <b>Style</b> choose <b>Graduated colour</b> and a <b>Value field</b>.</li><li>If the field is a count (people, cases), set <b>Normalize by</b> to a total or to <b>Area (km²)</b>, so large areas don’t stand out just for being large.</li><li>Choose the <b>Method</b>, the number of <b>Classes</b> and a <b>Colour ramp</b>. The chart below the list shows where the breaks fall.</li><li>Rename the layer (<b>⋯ → Rename</b>) so the legend says what the colours mean.</li></ol><p class="help-note">Counts are often better as <b>Proportional symbols</b>, which is another Style type.</p></div>
       <div class="help-step"><b>Lay out a page to hand in</b><ol class="help-ol"><li>In Map Maker, set the view you want, then <b>Send / Export ▾ → Map Composer</b>.</li><li>Type a map title and legend titles, add your name under <b>Map by</b>, and click <b>Capture &amp; send</b>.</li><li>In Map Composer, drag things into place. Add a <b>North Arrow</b>, <b>Text</b> or a <b>Neatline</b> from the left rail.</li><li><b>⚙ → View as</b> shows the page as a colour-blind reader or a greyscale printer would see it.</li><li><b>Send / Export ▾ → Export files…</b> saves a PDF or PNG.</li></ol></div>
-      <div class="help-step"><b>Bring in your own data</b><ol class="help-ol"><li>Upload GeoJSON, a zipped shapefile, KML/KMZ, GPX, or a CSV/Excel table with coordinate columns. Dragging a file onto the map works too.</li><li>A table with no coordinates can be attached to a layer with <b>Tools → Join a table by a shared field</b>.</li><li>Addresses can be placed with <b>Tools → Geocode addresses</b>.</li><li><b>Tools → Add geometry fields</b> adds area, length and coordinates to the table.</li><li>In the table, <b>All / Selected</b> shows every row or just the selected features. In full screen, the bar at the top has the selection, the table and the layers.</li><li>A layer with lots of fields? Open its <b>Fields</b>, untick the ones you don’t need and click <b>Keep checked fields</b>. Big layers get faster.</li><li>A layer that is switched off still uses memory. Remove layers you no longer need.</li><li>On a slower laptop, big layers are lighter on the flat map than as raised areas on the globe.</li><li>Cartograms: non-contiguous, Dorling and Demers take up to 10,000 areas (a big layer takes a few seconds); contiguous takes up to 2,000.</li></ol></div>
+      <div class="help-step"><b>Bring in your own data</b><ol class="help-ol"><li>Upload GeoJSON, a zipped shapefile, KML/KMZ, GPX, or a CSV, TSV or Excel table with coordinate columns. Dragging a file onto the map works too.</li><li>A table with no coordinates can be attached to a layer with <b>Tools → Join a table by a shared field</b>.</li><li>Addresses can be placed with <b>Tools → Geocode addresses</b>.</li><li><b>Tools → Add geometry fields</b> adds area, length and coordinates to the table.</li><li>In the table, <b>All / Selected</b> shows every row or just the selected features. In full screen, the bar at the top has the selection, the table and the layers.</li><li>A layer with lots of fields? Open its <b>Fields</b>, untick the ones you don’t need and click <b>Keep checked fields</b>. Big layers get faster.</li><li>A layer that is switched off still uses memory. Remove layers you no longer need.</li><li>On a slower laptop, big layers are lighter on the flat map than as raised areas on the globe.</li><li>Cartograms: non-contiguous, Dorling and Demers take up to 10,000 areas (a big layer takes a few seconds); contiguous takes up to 2,000.</li></ol></div>
       <div class="help-step"><b>Collect data in the field</b><ol class="help-ol"><li>In <b>Field Mapper</b>, click <b>+ New form</b> and add the questions.</li><li><b>Make link &amp; QR code</b>, then open the link on each phone.</li><li>Back at the laptop: <b>Collected data → Receive from phone</b>, and on the phone <b>Send to laptop</b>.</li><li><b>Send to Map Maker</b> turns the records into layers.</li></ol></div>
       <div class="help-step"><b>Build an atlas</b><ol class="help-ol"><li>In <b>Atlas</b>, choose Book or Scrolling and click <b>Start the atlas</b>.</li><li>In Map Maker, <b>Send / Export ▾ → Atlas: new page</b> adds the current map as a page. Change the map and send again for the next page.</li><li>Add text, images and sections with <b>+ Add page</b>, and write a caption for each map.</li><li><b>Send / Export ▾</b> in the Atlas shares a link, exports a web page or downloads a PDF.</li></ol></div>
       <div class="help-step"><b>Keep and hand in your work</b><ol class="help-ol"><li>Work saves in this browser as you go. <b>⚙ → Download project file</b> makes a backup you can open on another computer.</li><li><b>⚙ → Log</b> lists the steps you took. Copy it into the methods section of a report.</li><li>On a shared computer, always download the project file before you leave.</li></ol></div>
@@ -2496,7 +2497,7 @@ html[data-theme=dark] .stats-table td{border-bottom:1px solid #373b41;}
 </div>
 <div id="toast"></div>
 
-<input type="file" id="fileMakerData" accept=".geojson,.json,.csv,.txt,.zip,.xlsx,.xls,.kml,.kmz,.gpx" multiple hidden>
+<input type="file" id="fileMakerData" accept=".geojson,.json,.csv,.txt,.tsv,.tab,.zip,.xlsx,.xls,.kml,.kmz,.gpx" multiple hidden>
 <input type="file" id="fileMapImage" accept="image/*" hidden>
 <input type="file" id="fileLayoutImage" accept="image/*" hidden>
 <input type="file" id="fileProject" accept=".json,.geojson,.csv,.txt,.zip,.xlsx,.xls,.kml,.kmz,.gpx" hidden>
@@ -2707,6 +2708,7 @@ function niceRound(x){
   return (d>=5?5:d>=2?2:1)*p;
 }
 function download(filename, text, mime){
+  if(mime==='text/csv') text='\ufeff'+text;      /* tells Excel the file is UTF-8, so accents survive */
   const blob=new Blob([text],{type:mime||'application/octet-stream'});
   const a=document.createElement('a');
   a.href=URL.createObjectURL(blob);
@@ -5986,7 +5988,7 @@ function loadReport(msg, opts){
   const prev = (opts&&opts.append && el && el.isConnected && Date.now()-(el._t||0)<5000) ? el.querySelector('span').textContent : '';
   if(!el){
     el=document.createElement('div'); el.id='mkLoadReport'; el.setAttribute('role','status');
-    el.style.cssText='position:absolute;left:60px;bottom:28px;z-index:900;max-width:460px;background:#fff;border:1px solid var(--line);border-left:4px solid var(--accent,#2e7d6b);border-radius:6px;padding:8px 30px 8px 10px;font-size:12.5px;box-shadow:0 2px 10px rgba(0,0,0,.15);';
+    el.style.cssText='position:absolute;left:60px;bottom:28px;z-index:900;max-width:460px;background:var(--panel,#fff);color:var(--text);border:1px solid var(--line);border-left:4px solid var(--accent,#2e7d6b);border-radius:6px;padding:8px 30px 8px 10px;font-size:12.5px;box-shadow:0 2px 10px rgba(0,0,0,.15);';
     const host=document.getElementById('mk-map')||document.body; host.appendChild(el);
   }
   el.innerHTML='<button type="button" aria-label="Dismiss" style="position:absolute;top:4px;right:6px;border:0;background:none;cursor:pointer;font-size:14px;">✕</button><span></span>';
@@ -6001,7 +6003,12 @@ function loadReport(msg, opts){
 /* The dialog: pick columns and coordinate system, with a live preview. Used for
    CSV/XLSX rows (mode 'rows') and for GeoJSON in metres (mode 'fc'). */
 let crdState=null;
+const crdQueue=[];        /* 2.3.6: several files dropped at once are asked about one after another */
+new MutationObserver(()=>{
+  if(crdQueue.length && document.getElementById('modal-coords').classList.contains('hidden')) openCoordsDialog(crdQueue.shift());
+}).observe(document.getElementById('modal-coords'), {attributes:true, attributeFilter:['class']});
 function openCoordsDialog(o){
+  if(!document.getElementById('modal-coords').classList.contains('hidden')){ crdQueue.push(o); return; }
   crdState=o;
   const intro=document.getElementById('crdIntro');
   const colsRow=document.getElementById('crdColsRow');
@@ -6104,9 +6111,33 @@ function addGeoJSONChecked(gj, name, meta){
   }
   return addMakerLayer(gj, name, meta);
 }
+/* 2.3.6: Excel's plain "CSV" is often saved in the older Windows encoding, and some exports are
+   UTF-16; read as UTF-8 their accents turn into � */
+function readTextFile(file){
+  return file.arrayBuffer().then(b=>{
+    const u=new Uint8Array(b);
+    if(u[0]===0xFF&&u[1]===0xFE) return new TextDecoder('utf-16le').decode(b);
+    if(u[0]===0xFE&&u[1]===0xFF) return new TextDecoder('utf-16be').decode(b);
+    try{ return new TextDecoder('utf-8',{fatal:true}).decode(b); }
+    catch(_){ return new TextDecoder('windows-1252').decode(b); }
+  });
+}
+/* 2.3.6: a date cell holds a day count; turn it into 2024-01-05 text (with the time, if it has one) */
+function sheetDatesToText(X, ws, d1904){
+  const two=n=>String(n).padStart(2,'0');
+  Object.keys(ws).forEach(k=>{
+    const c=ws[k]; if(k[0]==='!' || !c || c.t!=='n' || !c.z || !X.SSF.is_date(c.z)) return;
+    const d=X.SSF.parse_date_code(c.v,{date1904:d1904}); if(!d) return;
+    const time=two(d.H)+':'+two(d.M)+(d.S?':'+two(Math.floor(d.S)):'');
+    c.v = c.v<1 ? time : d.y+'-'+two(d.m)+'-'+two(d.d)+((d.H||d.M||d.S)?' '+time:'');
+    c.t='s'; delete c.w;
+  });
+}
 function parseSpreadsheet(file){
   return Promise.all([loadLib('XLSX'), file.arrayBuffer()]).then(([X,buf])=>{
-    const wb=X.read(buf,{type:'array'});
+    const wb=X.read(buf,{type:'array', cellNF:true});
+    const d1904=!!(wb.Workbook&&wb.Workbook.WBProps&&wb.Workbook.WBProps.date1904);
+    wb.SheetNames.forEach(n=>sheetDatesToText(X, wb.Sheets[n], d1904));
     /* drop spreadsheet columns with no header and no values (SheetJS calls them __EMPTY) */
     const tidy=rows=>{
       if(!rows.length) return rows;
@@ -6154,8 +6185,8 @@ function handleMakerFile(file){
       if(Array.isArray(gj)) gj.forEach((g,i)=>addGeoJSONChecked(g, name+(i?'_'+i:'')));
       else addGeoJSONChecked(gj, name);
     }).catch(err=>toast('Could not read shapefile: '+err.message+'. Zip the .shp, .shx, .dbf and .prj together (not the folder).', 6000));
-  } else if(lower.endsWith('.csv')||lower.endsWith('.txt')){
-    file.text().then(text=>{
+  } else if(/\.(csv|txt|tsv|tab)$/.test(lower)){
+    readTextFile(file).then(text=>{
       /* numbers are typed below, per column, so codes like "059" and postal codes keep their text form */
       const parsed=Papa.parse(text,{header:true,dynamicTyping:false,skipEmptyLines:'greedy',transformHeader:h=>String(h).trim()});
       rowsToPoints(typeRows(parsed.data), name);
@@ -6189,6 +6220,7 @@ function typeRows(rows){
       const s=String(v).trim();
       if(!s) continue;
       if(/^0\d/.test(s)&&!/^0\./.test(s)){ ok=false; break; }
+      if(/^-?\d{16,}$/.test(s)){ ok=false; break; }      /* ids too long for a number keep every digit */
       if(!isFinite(toNum(s))){ ok=false; break; }
       seen++;
     }
@@ -10739,7 +10771,7 @@ function renderFieldsPanel(wrap, lyr){
       '<div class="calc-row"><label>Expression (JavaScript; use field names directly)</label>'+
         '<textarea id="calcExpr" rows="2" placeholder="e.g. crimes / pop * 1000"></textarea></div>'+
       '<div class="kv" id="calcFields"><b>Available fields:</b> '+fields.map(esc).join(', ')+
-        '<br>A field name with spaces or symbols: <code>field("Median income")</code>. Math functions: <code>Math.round(x)</code>, <code>Math.sqrt(x)</code>.</div>'+
+        '<br>A field name with spaces or symbols: <code>field("Median income")</code>. Math functions: <code>Math.round(x)</code>, <code>Math.sqrt(x)</code>. An empty value gives an empty result; to count it as zero, write <code>(x||0)</code>.</div>'+
       '<div class="kv" id="calcPreview" style="margin-top:6px;"></div>'+
       '<div style="display:flex;gap:6px;margin-top:8px;">'+
         '<button class="btn small secondary" id="calcTestBtn">Test</button>'+
@@ -10924,7 +10956,16 @@ function calcCompile(){
   try{ return new Function('p','with(p){ return ('+expr+'); }'); }
   catch(err){ document.getElementById('calcPreview').textContent='Expression error: '+err.message; return null; }
 }
-function calcScope(lyr, f){
+/* 2.3.6: a blank value gives a blank result, unless the expression deals with blanks itself:
+   (x||0), x??0, x==null ? … , !x, x=="" or x ? … : … */
+function calcHandlesBlanks(expr){
+  const e=String(expr).replace(/"(?:[^"\\]|\\.)+"|'(?:[^'\\]|\\.)+'/g,'0');
+  return /\b(?:null|undefined)\b|\?\?|\|\||!(?!=)|""|''|(?:^|[(,?:])\s*(?:field\s*\([^)]*\)|[A-Za-z_$][\w$]*)\s*\?/.test(e);
+}
+/* o.blank turns true when the expression reads a blank value; with o.sel blanks arrive as
+   undefined, which is never less or greater than anything (null would count as 0) */
+function calcScope(lyr, f, o){
+  o=o||{}; const nil=o.sel?undefined:null, read=v=>{ if(v==null){ o.blank=true; return nil; } return v; };
   if(!lyr._calcTypes || lyr._calcTypesN!==lyr.geojson.features.length){
     lyr._calcTypes={}; fieldsOf(lyr).forEach(k=>{ lyr._calcTypes[k]=fieldTypeOf(lyr,k).type; });
     lyr._calcTypesN=lyr.geojson.features.length;
@@ -10936,10 +10977,10 @@ function calcScope(lyr, f){
     if(v!=null && lyr._calcTypes[k]==='number' && typeof v!=='number'){ const n=toNum(v); if(isFinite(n)) v=n; }
     rec[k]=v;
   });
-  rec.field=name=>Object.prototype.hasOwnProperty.call(rec,name)?rec[name]:null;
+  rec.field=name=>read(Object.prototype.hasOwnProperty.call(rec,name)?rec[name]:null);
   return new Proxy(rec,{
     has:(t,k)=> typeof k==='string' && !Object.prototype.hasOwnProperty.call(CALC_GLOBALS,k),
-    get:(t,k)=>{ if(k===Symbol.unscopables) return undefined; return Object.prototype.hasOwnProperty.call(t,k)? t[k] : null; }
+    get:(t,k)=>{ if(k===Symbol.unscopables) return undefined; return read(Object.prototype.hasOwnProperty.call(t,k)? t[k] : null); }
   });
 }
 function calcTest(){
@@ -10948,8 +10989,8 @@ function calcTest(){
   const f=lyr.geojson.features[0];
   lyr._calcTypes=null;
   try{
-    const v=fn(calcScope(lyr,f));
-    document.getElementById('calcPreview').textContent='First feature result: '+String(v);
+    const o={}, v=fn(calcScope(lyr,f,o));
+    document.getElementById('calcPreview').textContent='First feature result: '+(o.blank && !calcHandlesBlanks(document.getElementById('calcExpr').value) ? 'empty, because a field it uses is empty' : String(v));
   }catch(err){ document.getElementById('calcPreview').textContent='Runtime error: '+err.message; }
 }
 function calcApply(){
@@ -10959,26 +11000,29 @@ function calcApply(){
   const fn=calcCompile(); if(!fn) return;
   if(fieldsOf(lyr).includes(name) && !window.confirm('A field called "'+name+'" already exists. Replace its values with the calculated ones?')) return;
   lyr._calcTypes=null;
-  let errs=0, bad=0;
+  let errs=0, bad=0, blanks=0;
+  const own=calcHandlesBlanks(document.getElementById('calcExpr').value);
   lyr.geojson.features.forEach(f=>{
     f.properties=f.properties||{};
+    const o={};
     try{
-      const v=fn(calcScope(lyr,f));
-      if(typeof v==='number' && !isFinite(v)){ bad++; f.properties[name]=null; }
+      const v=fn(calcScope(lyr,f,o));
+      if(o.blank && !own){ blanks++; f.properties[name]=null; }
+      else if(typeof v==='number' && !isFinite(v)){ bad++; f.properties[name]=null; }
       else f.properties[name]= (typeof v==='number') ? +v.toFixed(6) : (v===undefined?null:v);
-    }catch(_){ errs++; f.properties[name]=null; }
+    }catch(_){ if(o.blank && !own) blanks++; else errs++; f.properties[name]=null; }
   });
   lyr._calcTypes=null;
   markProjectDirty();
   if(typeof mkPushHistory==='function') mkPushHistory();
-  if(bad) setTimeout(()=>toast(bad+' feature'+(bad===1?'':'s')+' gave no number (for example dividing by zero or an empty value) and were set to empty.', 5500), 2700);
+  if(bad) setTimeout(()=>toast(bad+' feature'+(bad===1?'':'s')+' gave no number (for example dividing by zero) and were set to empty.', 5500), 2700);
   invalidateFieldCache(lyr);
   const wrap=document.getElementById('tblCalcWrap');
   if(wrap){ wrap.classList.add('hidden'); tblSyncPanelButtons(); }
   renderLayer(lyr); renderMakerPanels();
   if(tableWinOpen()) renderAttrTable();
   persistDataset(lyr.datasetId);
-  toast('Field "'+name+'" added'+(errs?' ('+errs+' features errored → null)':'')+'.');
+  toast('Field "'+name+'" added'+(errs?' ('+errs+' features errored → null)':'')+(blanks?'. '+blanks+' feature'+(blanks===1?' was':'s were')+' left empty because a value it uses is empty':'')+'.', blanks?5000:undefined);
   mlog('calc', 'Calculated field "'+name+'" in "'+lyr.name+'" as '+document.getElementById('calcExpr').value.trim()+'.');
 }
 
@@ -11032,9 +11076,11 @@ function keepInside(f, polys, inside){
         if(inAnyPoly(part)===inside) out.push(Object.assign(clone(part),{properties:Object.assign({},f.properties)}));
       } else if(t==='Polygon'){
         if(inside){
-          polys.forEach(p=>{
-            try{ const i=turf.intersect(part,p); if(i){ i.properties=Object.assign({},f.properties); out.push(i); } }catch(_){}
-          });
+          /* 2.3.6: pieces cut by neighbouring or overlapping clip areas are joined again, so nothing is counted twice */
+          const cut=[];
+          polys.forEach(p=>{ try{ const i=turf.intersect(part,p); if(i) cut.push(i); }catch(_){} });
+          let res=cut; if(cut.length>1){ const u=unionAll(cut); if(u && !unionAll.failed) res=[u]; }
+          res.forEach(i=>{ i.properties=Object.assign({},f.properties); out.push(i); });
         } else {
           let geom=clone(part);
           for(const p of polys){
@@ -11187,7 +11233,7 @@ function renderJoinForm(el){
       joinRefreshKeys();
     };
     if(/\.xlsx?$/.test(lower)) parseSpreadsheet(file).then(sh=>{ done(sh[0].rows); if(sh.length>1) toast('Used the first sheet with data ('+sh[0].name+').',4000); }).catch(err=>toast('Could not read '+file.name+': '+err.message,5000));
-    else file.text().then(t=>done(Papa.parse(t,{header:true,dynamicTyping:false,skipEmptyLines:'greedy',transformHeader:h=>String(h).trim()}).data));
+    else readTextFile(file).then(t=>done(Papa.parse(t,{header:true,dynamicTyping:false,skipEmptyLines:'greedy',transformHeader:h=>String(h).trim()}).data));
   };
   srcChanged();
 }
@@ -11197,7 +11243,9 @@ function runJoin(status){
   const cols=[...document.querySelectorAll('.jnCol:checked')].map(c=>c.value);
   if(!cols.length){ status.textContent='Tick at least one column to bring across.'; return false; }
   const existing=new Set(fieldsOf(pl.A));
-  const outName=c=>existing.has(c)? c+'_2' : c;     /* never overwrite a field the layer already has */
+  const names={};                                  /* never overwrite a field the layer already has */
+  cols.forEach(c=>{ let n=c, k=2; while(existing.has(n)) n=c+'_'+(k++); existing.add(n); names[c]=n; });
+  const outName=c=>names[c];
   const feats=pl.A.geojson.features.map(f=>{
     const nf={type:'Feature', geometry:f.geometry, properties:Object.assign({}, f.properties||{})};
     const r=pl.index.get(joinNorm((f.properties||{})[pl.ka], pl.opts));
@@ -11305,13 +11353,31 @@ function fixFeature(f){
    SQL words students meet in desktop GIS (AND, OR, NOT, =, <>, LIKE, IS NULL) are
    understood too. */
 function exprFromSql(src){
-  /* translate outside quoted strings only */
-  return String(src).split(/("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/).map((part,i)=>{
-    if(i%2) return part;
-    return part.replace(/\bIS\s+NOT\s+NULL\b/gi,'!= null').replace(/\bIS\s+NULL\b/gi,'== null')
-      .replace(/\bAND\b/gi,'&&').replace(/\bOR\b/gi,'||').replace(/\bNOT\b/gi,'!')
-      .replace(/<>/g,'!=').replace(/([^=!<>])=(?![=>])/g,'$1==');
-  }).join('').replace(/([A-Za-z_$][\w$]*)\s+LIKE\s+("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/gi, (m,f,pat)=>'__like('+f+','+pat+')');
+  /* quoted text is set aside first, so only what is outside the quotes is translated */
+  const strs=[], keep=x=>'\u0001'+(strs.push(x)-1)+'\u0001';
+  let t=String(src).replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.|'')*'/g, m=>keep(m[0]==="'" ? "'"+m.slice(1,-1).replace(/''/g,"\\'")+"'" : m));
+  t=t.replace(/(^|[^\w$)\]\u0001])\[([A-Za-z_][^\[\],\u0001]*)\](?!\s*\.)/g, (m,b,f)=>b+'field('+keep(JSON.stringify(f.trim()))+')');
+  /* 2.3.6: LIKE, IN and BETWEEN, each with or without NOT, on a field or field("a name") */
+  const F='(field\\(\\s*\\u0001\\d+\\u0001\\s*\\)|[A-Za-z_$][\\w$]*)', B='(^|[(!&|,]\\s*|\\b(?:AND|OR|NOT)\\s+)', V='(-?[\\d.]+|\\u0001\\d+\\u0001|[A-Za-z_$][\\w$]*)';
+  const RX=x=>new RegExp(B+F+'\\s+'+x, 'gi');
+  t=t.replace(RX('(NOT\\s+)?LIKE\\s+(\\u0001\\d+\\u0001)'), (m,b,f,n,p)=>b+(n?'(__has('+f+') && !__like('+f+','+p+'))':'__like('+f+','+p+')'));
+  t=t.replace(RX('(NOT\\s+)?IN\\s*\\(([^()]*)\\)'), (m,b,f,n,l)=>b+'(__has('+f+') && '+(n?'!':'')+'['+l+'].some(function(x){ return x=='+f+'; }))');
+  t=t.replace(RX('(NOT\\s+)?BETWEEN\\s+'+V+'\\s+AND\\s+'+V), (m,b,f,n,lo,hi)=>n ? b+'('+f+'<'+lo+' || '+f+'>'+hi+')' : b+'('+f+'>='+lo+' && '+f+'<='+hi+')');
+  t=t.replace(/\bIS\s+NOT\s+NULL\b/gi,'!= null').replace(/\bIS\s+NULL\b/gi,'== null').replace(/([!=])==\s*null\b/g,'$1= null');
+  /* NOT covers the whole comparison after it, up to the next AND, OR or closing bracket */
+  for(let k; (k=t.search(/\bNOT\b(?![\s\S]*\bNOT\b)/i))>=0; ){
+    const rest=t.slice(k+3); let d=0, e=0;
+    for(; e<rest.length; e++){
+      const c=rest[e];
+      if(c==='(') d++; else if(c===')'){ if(!d) break; d--; }
+      else if(!d && /^(?:&&|\|\||\s(?:AND|OR)\b)/i.test(rest.slice(e,e+5))) break;
+    }
+    /* with < or > inside, a blank value stays out of the selection either way */
+    const part=rest.slice(0,e), cmp=/[<>]/.test(part.replace(/<>/g,'')) && !/\bnull\b/i.test(part);
+    t=t.slice(0,k)+(cmp ? '__not(function(){ return ('+part+'); })' : '!('+part+')')+rest.slice(e);
+  }
+  t=t.replace(/\bAND\b/gi,'&&').replace(/\bOR\b/gi,'||').replace(/<>/g,'!=').replace(/([^=!<>])=(?![=>])/g,'$1==');
+  return t.replace(/\u0001(\d+)\u0001/g, (m,i)=>strs[i]);
 }
 function compileSelExpr(src){
   const js=exprFromSql(src);
@@ -11324,7 +11390,8 @@ function selExprMatches(lyr, src){
   const idx=[]; let errs=0, firstErr=null;
   lyr.geojson.features.forEach((f,i)=>{
     if(!featurePasses(lyr,f)) return;
-    const sc=calcScope(lyr,f); sc.__like=like;
+    const o={sel:true}, sc=calcScope(lyr,f,o); sc.__like=like; sc.__has=v=>v!=null;
+    sc.__not=q=>{ const was=o.blank; o.blank=false; const r=q(), b=o.blank; o.blank=was||b; return !b && !r; };
     try{ if(fn(sc)) idx.push(i); }catch(e){ errs++; if(!firstErr) firstErr=e.message; }
   });
   return {idx, errs, firstErr};
@@ -11457,7 +11524,7 @@ function renderSpatialForm(){
       <div class="field"><label>Expression</label><textarea id="spExpr" rows="3" spellcheck="false" placeholder="population > 5000 AND name LIKE 'K%'"></textarea></div>
       <div class="sel-fields" id="spExprFields"></div>
       <div class="field"><label>Result</label><select id="spExprMode"><option value="set">New selection</option><option value="add">Add to the selection</option><option value="within">Select within the current selection</option><option value="layer">Copy the matches to a new layer</option></select></div>
-      <div class="kv" id="spExprPrev">e.g. pop &gt; 5000 AND name LIKE 'K%'. SQL words or JavaScript both work.</div>`;
+      <div class="kv" id="spExprPrev">e.g. pop &gt; 5000 AND name LIKE 'K%', or [Field name] IN (1, 2). SQL words or JavaScript both work.</div>`;
     const fillFields=()=>{ const l=mkLayers.find(x=>x.id===document.getElementById('spA').value)||L0; const box=document.getElementById('spExprFields');
       box.innerHTML=fieldsOf(l).slice(0,60).map(f=>'<button type="button" class="sel-fchip" data-f="'+esc(f)+'">'+esc(f)+'</button>').join('');
       box.querySelectorAll('button').forEach(b=>b.onclick=()=>{ const t=document.getElementById('spExpr'), f=b.dataset.f, ins=/^[A-Za-z_$][\w$]*$/.test(f)?f:'field("'+f.replace(/"/g,'\"')+'")';
@@ -11625,7 +11692,7 @@ function editedFeatureCollection(){
   });
   return {type:'FeatureCollection', features:(editState.outside||[]).concat(feats)};
 }
-function saveEditing(){
+function saveEditing(quiet){
   if(!editState) return;
   const lyr=mkLayers.find(l=>l.id===editState.layerId);
   const before=lyr? lyr.geojson.features.length : 0;
@@ -11645,6 +11712,7 @@ function saveEditing(){
     const n=lyr.geojson.features.length;
     toast('Saved '+n+' feature'+(n===1?'':'s')+' to "'+lyr.name+'".');
     mlog('digitise', 'Digitised/edited features in "'+lyr.name+'" ('+before+' before, '+n+' after).');
+    if(quiet===true) return;
     /* always offer the attribute table after saving — a freshly drawn feature
        has empty fields, and a reshaped one often needs its values checking */
     const added=n-before;
@@ -12090,7 +12158,7 @@ function qrToCanvas(text, px, ecl){
 }
 /* the form's questions as HTML: shared by the phone and the laptop preview */
 function clFieldsHtml(form, vals, pre){
-  const today=new Date().toISOString().slice(0,10);
+  const now=new Date(), today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');   /* the phone's own date, not UTC */
   return form.fields.map((x,i)=>{
     const id=pre+i, star=x.req?' <em>*</em>':'';
     let v=vals ? vals[x.name] : (x.def==='' ? null : x.def);
@@ -12355,7 +12423,7 @@ function renderFcData(){
   document.getElementById('fcDlCsv').onclick=()=>{
     const {fc,name}=fcCombined();
     const rowsC=fc.features.map(f=>fcCsvRow(f));
-    downloadBlob((fcSlug(name)||'field-data')+'.csv', new Blob([Papa.unparse(rowsC)],{type:'text/csv'}));
+    downloadBlob((fcSlug(name)||'field-data')+'.csv', new Blob(['\ufeff'+Papa.unparse(rowsC)],{type:'text/csv'}));
   };
   const del=document.getElementById('fcDelData');
   del.onclick=()=>{
@@ -12382,8 +12450,10 @@ function fcCombined(){
     const pid=f.properties.point_id;
     if(pid && seen.has(pid)){
       /* the same point came twice (QR and file): keep any photos the file carried */
-      const prev=seen.get(pid).properties;
-      Object.keys(f.properties).forEach(k=>{ if(isMediaVal(f.properties[k]) && !isMediaVal(prev[k])) prev[k]=f.properties[k]; });
+      const old=seen.get(pid), prev=old.properties;
+      /* 2.3.6: a record edited on the phone and sent again replaces the earlier answers */
+      Object.keys(f.properties).forEach(k=>{ if(isMediaVal(f.properties[k]) || !isMediaVal(prev[k])) prev[k]=f.properties[k]; });
+      if(f.geometry) old.geometry=JSON.parse(JSON.stringify(f.geometry));
       return;
     }
     const props=Object.assign({}, f.properties);
@@ -12788,7 +12858,7 @@ async function enterCollector(){
   const C={form, points:[], fix:null, db:null, markers:null, me:null, meAcc:null, first:true, geom:form.geoms[0], cap:null, pointTap:false};
   window.__collector=C;             /* testing hook */
   try{ C.db=await clDbOpen(); }catch(e){ toast('This browser will not store data (private mode?). Save the GeoJSON before closing the tab.', 6000); }
-  const map=L.map('clMap',{zoomControl:true, preferCanvas:true}).setView([49.94,-119.40], 13);
+  const map=L.map('clMap',{zoomControl:true, preferCanvas:true}).setView([20,0], 2);
   L.tileLayer(BASEMAPS.osm.urls[0],{maxZoom:19, attribution:OSM_ATTR}).addTo(map);
   C.map=map; C.markers=L.layerGroup().addTo(map);
   setTimeout(()=>map.invalidateSize(), 200);
@@ -14173,6 +14243,7 @@ const ATLAS_CSS=`
 .av-nav button{background:var(--navbtn);border:1px solid var(--navbord);color:var(--navink);border-radius:18px;min-width:36px;height:32px;font-size:18px;cursor:pointer;}
 .av-nav button:hover{filter:brightness(1.15);}
 .av-pn{min-width:150px;text-align:center;}
+@media (max-width:560px){ .av-nav{gap:5px;} .av-pn{min-width:0;flex:0 1 auto;font-size:12px;white-space:nowrap;} .av-nav button{min-width:32px;padding:0 6px;font-size:15px;} .av-nav .av-pdfb{font-size:12px;} }
 .av-vid{background:#111;border-radius:4px;overflow:hidden;min-height:200px;aspect-ratio:16/9;max-height:100%;}
 .av-vid img{width:100%;height:100%;object-fit:cover;opacity:.85;}
 .av-vid .av-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:68px;height:48px;border-radius:12px;border:none;background:rgba(200,30,30,.92);color:#fff;font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center;}
@@ -15792,7 +15863,7 @@ function renderGeocodePanel(){
   }
 }
 function loadGeocodeCsv(file){
-  file.text().then(text=>{
+  readTextFile(file).then(text=>{
     const parsed=Papa.parse(text,{header:true, dynamicTyping:false, skipEmptyLines:true});
     const rows=parsed.data||[];
     if(!rows.length){ toast('That CSV appears to be empty.'); return; }
@@ -18077,7 +18148,7 @@ function tierClean(T){
     off:Array.isArray(T.off)?T.off.filter(x=>typeof x==='string'&&/^[a-z_]{1,40}$/.test(x)).slice(0,40):[], m0:+T.m0||0, m1:+T.m1||0};
 }
 /* ---------- v78: version label and one-tab guard ---------- */
-const MOM_VERSION='2.3.5 · Dec 2026';
+const MOM_VERSION='2.3.6 · Dec 2026';
 window.MOM_VERSION=MOM_VERSION;
 document.querySelectorAll('.mom-ver-tag').forEach(e=>e.textContent=MOM_VERSION);
 /* Two tabs of Map-O-Matic share one browser store, and the tab that saves last
@@ -21554,7 +21625,9 @@ document.getElementById('osmAddBtn').onclick=()=>{
       if(i>1 && note) note('The main OpenStreetMap server is busy; trying another server ('+i+' of '+EP.length+')…');
       return fetchT(url, {method:'POST', body:'data='+encodeURIComponent(q)}, 90000)
         .then(r=>{ if(r.status===429||r.status===504||r.status===503||r.status===502){ last='HTTP '+r.status; return next(); }
-          if(!r.ok) throw new Error('Overpass HTTP '+r.status); return r.json(); },
+          /* 2.3.6: a struggling server can also answer with an error page or an empty "runtime error" */
+          if(!r.ok){ last='HTTP '+r.status; return next(); }
+          return r.json().catch(()=>null).then(j=>{ if(j && !(/runtime error/i.test(j.remark||'') && !(j.elements||[]).length)) return j; last='server error'; return next(); }); },
           e=>{ last=e.message||'network error'; return next(); });
     };
     return next();
@@ -22487,7 +22560,16 @@ function applyProjectRecord(rec){
   renderProjectSwitcher();
 }
 let openSeq=0;
+/* 2.3.6: edits still open belong to the project on screen; settle them before another one replaces it */
+function settleOpenEdits(){
+  if(editState){
+    if(editState.dirty && window.confirm('You have unsaved shape edits in this project.\n\nOK: save them now.\nCancel: discard them.')) saveEditing(true);
+    else stopEditing();
+  }
+  settlePendingAttrEdits();
+}
 async function openProject(id, module){
+  settleOpenEdits();
   const seq=++openSeq;
   let rec=null;
   try{ rec=await projectFull(id); if(rec) await datasetsLoad(projDsIds(rec)); }catch(e){ rec=null; }
@@ -22546,6 +22628,15 @@ async function duplicateProject(id){
   if(!full){ toast('The project could not be read from browser storage.'); return; }
   const copy=JSON.parse(JSON.stringify(full));
   copy.id=uid(); copy.name=full.name+' copy'; copy.created=Date.now(); copy.modified=Date.now();
+  /* 2.3.6: the copy gets its own data; sharing it meant that editing the copy changed the original */
+  const srcs=[];
+  for(const did of projDsIds(full)){ if(!datasetById(did)) continue;
+    let d=null; try{ d=await datasetFull(did); }catch(_){}
+    if(!d || !d.geojson){ toast('Some of this project\'s data could not be read, so it was not duplicated.', 5000); return; }
+    srcs.push(d); }
+  const idMap={};
+  srcs.forEach(d=>{ idMap[d.id]=registerDataset(JSON.parse(JSON.stringify(d.geojson)), d.name, d.geom, {derived:d.derived, source:d.source}).id; });
+  ((copy.maker||{}).layers||[]).forEach(l=>{ if(l && idMap[l.datasetId]) l.datasetId=idMap[l.datasetId]; });
   projCachePut(copy);
   idbPut('projects', copy).catch(e=>storageErrorToast(e,'The copy could not be stored'));
   renderHome(); renderProjectSwitcher();
@@ -23097,6 +23188,11 @@ function captureMakerMap(){
   return new Promise((res,rej)=>{
     const wasHidden=document.getElementById('module-maker').classList.contains('hidden');
     if(wasHidden) switchModule('maker');
+    if(mkGlobe){
+      /* 2.3.6: globe view: read the globe itself; the flat map is still underneath it */
+      setTimeout(()=>glFreshDataURL(mkGlobe).then(u=>u ? res({dataURL:u, pgw:null}) : rej(new Error('the globe could not be read'))), wasHidden?350:80);
+      return;
+    }
     if(projActive){
       /* projected view: capture the projection canvas; no world file (not a supported CRS) */
       setTimeout(()=>{

@@ -3442,6 +3442,94 @@ function momGlobeFade(m, k, paper){
     } else if(m.getLayer('mompaper')) m.removeLayer('mompaper');
   }catch(e){}
 }
+/* 2.3.5: map labels, placed in one go. Leaflet's own permanent tooltips re-measure the page
+   for every label, which froze it on layers with thousands of points. Here the text is measured
+   on a canvas, and only the labels on screen (plus a margin) become page elements. Labels sit
+   where Leaflet would put them.
+   add(group, {cls, dir, off, hide, text(f), z()}): labels for a L.geoJSON group, which come and
+   go with it; hide = leave out labels that would overlap; z = order, top layer first.
+   hid (optional): a WeakSet that receives the features whose label was left out. */
+function momLabels(L, map, hid){
+  var sets=[], queued=false, cx=document.createElement('canvas').getContext('2d');
+  var GAP={left:[-6,0], right:[6,0], top:[0,-6], bottom:[0,6], center:[0,0]};   /* Leaflet's tooltip margins */
+  function build(s){
+    s.items=[];
+    s.g.eachLayer(function(x){
+      var f=x.feature||{}, v=s.o.text(f), y=x, c; if(v==null||v==='') return;
+      while(y && !y.getCenter && !y.getLatLng && y.eachLayer){ c=null; y.eachLayer(function(q){ if(!c) c=q; }); y=c; }
+      if(!y) return;
+      try{ c=y.getCenter?y.getCenter():y.getLatLng(); }catch(e){ return; }
+      if(c) s.items.push({ll:c, t:String(v), f:f, w:-1, el:null, on:false});
+    });
+  }
+  function at(s, it, p){   /* top left corner, from the point's place on the map */
+    var d=s.o.dir, w=Math.round(it.w), sx=d==='right'?0:d==='left'?w:w/2, sy=d==='top'?s.h:d==='bottom'?0:s.h/2;
+    return L.point(p.x-Math.round(sx)+s.o.off[0], p.y-Math.round(sy)+s.o.off[1]);
+  }
+  function place(){
+    queued=false; if(!sets.length) return;
+    var size=map.getSize(), o=map.containerPointToLayerPoint([0,0]), px=size.x*0.3, py=size.y*0.3, C=96, grid=new Map(), pass;
+    if(!size.x||!size.y) return;
+    sets.sort(function(a,b){ return a.o.z()-b.o.z(); });
+    sets.forEach(function(s){
+      var cs=getComputedStyle(s.probe), font=cs.fontStyle+' '+cs.fontWeight+' '+cs.fontSize+' '+cs.fontFamily;
+      if(!s.items) build(s);
+      if(font!==s.font){ s.font=font; s.items.forEach(function(it){ it.w=-1; }); }
+      s.h=Math.round(parseFloat(cs.lineHeight)||parseFloat(cs.fontSize)*1.5);
+      s.items.forEach(function(it){ it.on=false; it.done=false; });
+    });
+    /* labels on screen first, then the margin around it, so those never push out one in view */
+    for(pass=0;pass<2;pass++) sets.forEach(function(s){
+      var g=GAP[s.o.dir], mx=pass?px:0, my=pass?py:0;
+      cx.font=s.font;
+      s.items.forEach(function(it){
+        if(it.done) return;
+        var p=map.latLngToLayerPoint(it.ll), l, t, r, b, x0, x1, y0, y1, x, y, a, i, q;
+        if(p.y-o.y<-my-150 || p.y-o.y>size.y+my+150) return;
+        if(it.w<0) it.w=cx.measureText(it.t).width;
+        q=at(s,it,p); l=q.x-o.x+g[0]; t=q.y-o.y+g[1]; r=l+it.w; b=t+s.h;
+        if(r<-mx || l>size.x+mx || b<-my || t>size.y+my) return;
+        it.done=true; it.p=q;
+        if(s.o.hide){
+          x0=Math.floor(l/C); x1=Math.floor(r/C); y0=Math.floor(t/C); y1=Math.floor(b/C);
+          if(hid) hid.delete(it.f);
+          for(x=x0;x<=x1;x++) for(y=y0;y<=y1;y++){ a=grid.get(x+':'+y); if(!a) continue;
+            for(i=0;i<a.length;i++) if(l<a[i][1]+2 && r+2>a[i][0] && t<a[i][3]+1 && b+1>a[i][2]){ if(hid) hid.add(it.f); return; } }
+          for(x=x0;x<=x1;x++) for(y=y0;y<=y1;y++){ a=grid.get(x+':'+y); if(!a) grid.set(x+':'+y, a=[]); a.push([l,r,t,b]); }
+        }
+        it.on=true;
+      });
+    });
+    var moved=false;
+    sets.slice().reverse().forEach(function(s, k){
+      var fr=document.createDocumentFragment(), pane=map.getPane('tooltipPane');
+      s.shown=s.items.filter(function(it){
+        if(!it.on){ if(it.el){ it.el.remove(); it.el=null; } return false; }
+        if(!it.el){ it.el=document.createElement('div'); it.el.className=s.cls+' leaflet-zoom-animated'; it.el.textContent=it.t; fr.appendChild(it.el); }
+        L.DomUtil.setPosition(it.el, it.p);
+        return true;
+      });
+      s.box.appendChild(fr);
+      if(moved || pane.querySelectorAll(':scope > .mom-labels')[k]!==s.box){ moved=true; pane.appendChild(s.box); }   /* top layer's labels last */
+    });
+  }
+  function soon(){ if(queued) return; queued=true; Promise.resolve().then(place); }
+  /* while zooming, the labels on the map follow their points */
+  function follow(fn){ sets.forEach(function(s){ (s.shown||[]).forEach(function(it){ L.DomUtil.setPosition(it.el, at(s, it, fn(it.ll))); }); }); }
+  map.on('zoomanim', function(e){ follow(function(ll){ return map._latLngToNewLayerPoint(ll, e.zoom, e.center); }); });
+  map.on('zoom viewreset', function(){ follow(function(ll){ return map.latLngToLayerPoint(ll); }); });
+  map.on('moveend resize', place);
+  if(document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function(){ sets.forEach(function(s){ s.font=''; }); soon(); });
+  return {place:place, add:function(g, o){
+    var s={g:g, o:o, items:null, shown:null, font:'', h:0, cls:'leaflet-tooltip leaflet-tooltip-'+o.dir+' cs-maplabel '+o.cls};
+    s.box=document.createElement('div'); s.box.className='mom-labels';
+    s.probe=document.createElement('div'); s.probe.className=s.cls; s.probe.style.visibility='hidden'; s.box.appendChild(s.probe);
+    function on(){ if(sets.indexOf(s)<0){ sets.push(s); map.getPane('tooltipPane').appendChild(s.box); } soon(); }
+    g.on('add', on);
+    g.on('remove', function(){ var i=sets.indexOf(s); if(i>=0) sets.splice(i,1); s.box.remove(); (s.items||[]).forEach(function(it){ if(it.el) it.el.remove(); }); s.items=s.shown=null; });
+    if(map.hasLayer(g)) on();
+  }};
+}
 /* ===== end of the self-contained runtime ===== */
 const MOM_STACK_RT=[momTerrainLayer, momOhmYear, momWhenStyle, momStackLeaflet].map(f=>f.toString()).join('\n');
 const MOM_GLOBE_RT=[momOhmYear, momWhenStyle, momStackGlobe, momGlobeFade].map(f=>f.toString()).join('\n');
@@ -3532,7 +3620,6 @@ function initMakerMap(){
   if(!(lv && isFinite(lv.lat) && isFinite(lv.lng) && isFinite(lv.z) && Math.abs(lv.lat)<=85 && Math.abs(lv.lng)<=180)) lv={lat:20, lng:0, z:2};
   mkMap = L.map('mk-map', {preferCanvas:true, trackResize:false}).setView([lv.lat, lv.lng], Math.max(1, Math.min(18, lv.z)));
   mkMap.on('moveend', ()=>{ try{ const sz=mkMap.getSize(); if(!sz.x||!sz.y) return; const c=mkMap.getCenter(); localStorage.setItem('mom-lastview', JSON.stringify({lat:+c.lat.toFixed(4), lng:+c.lng.toFixed(4), z:mkMap.getZoom()})); }catch(_){} });
-  mkMap.on('moveend zoomend resize', ()=>mkDeclutterSoon());
   mkMap.on('resize', ()=>setTimeout(mkFitBasemapGl, 80));
   window.__mkmap=mkMap;               /* debugging / automated-testing hook */
   L.control.scale({imperial:false}).addTo(mkMap);
@@ -8226,12 +8313,6 @@ function renderLayer(lyr, restyle){
     pointToLayer: (f,latlng)=>(st.mode==='chart' && (chartMarker(lyr, f, latlng) || L.circleMarker(latlng,{radius:2, weight:0, fillColor:'#999', fillOpacity:0.6}))) || pointMarker(lyr, latlng, f),
     onEachFeature: (f,layer)=>{
       const p=f.properties||{};
-      if(lyr.labels.enabled && lyr.labels.field && p[lyr.labels.field]!=null){
-        /* on a cartogram the label sits inside its circle, square or shape */
-        const a=(st.mode==='carto') ? {direction:'center', offset:[0,0]} : labelAnchor(lyr.labels);
-        layer.bindTooltip(esc(p[lyr.labels.field]), {permanent:true, direction:a.direction,
-          offset:a.offset, className:'cs-maplabel mk-label-'+lyr.id, opacity:1});
-      }
       /* built when opened, not for every feature up front */
       if(mkPopupsOn()) layer.bindPopup(()=>makerPopupHtml(p)||'(no attributes)', {maxWidth:340, minWidth:200});
       /* click selects; Ctrl/Cmd or Shift adds to the selection. v80: pop-ups are off by
@@ -8251,6 +8332,12 @@ function renderLayer(lyr, restyle){
     }
   });
   lyr.leaflet=L.geoJSON(drawFC, opts).addTo(mkMap);
+  if(lyr.labels.enabled && lyr.labels.field){
+    /* on a cartogram the label sits inside its circle, square or shape */
+    const a=(st.mode==='carto') ? {direction:'center', offset:[0,0]} : labelAnchor(lyr.labels), fld=lyr.labels.field;
+    mkLabels().add(lyr.leaflet, {cls:'mk-label-'+lyr.id, dir:a.direction, off:a.offset, hide:!!lyr.labels.noOverlap,
+      text:f=>(f.properties||{})[fld], z:()=>mkLayers.indexOf(lyr)});
+  }
   lyr._rsig=mkRenderSig(lyr); lyr._rsFeat=lyr.geojson.features;
   updateLabelCss(lyr);
   updateMkStatus();
@@ -8287,26 +8374,9 @@ function autoActivateLayer(){
    so zooming in brings hidden labels back. mkLabelHidden lets the Composer's editable
    labels leave out the same ones. */
 const mkLabelHidden=new WeakSet();
-let mkDeclRaf=0, mkDeclT=0;
-function mkDeclutterLabels(){
-  if(!mkMap) return;
-  const lyrs=mkLayers.filter(l=>l.visible && l.leaflet && l.labels && l.labels.enabled && l.labels.field && l.labels.noOverlap);
-  if(!lyrs.length) return;
-  const mr=mkMap.getContainer().getBoundingClientRect(), items=[];
-  lyrs.forEach(l=>{ try{ l.leaflet.eachLayer(x=>{ const t=x.getTooltip&&x.getTooltip(), el=t&&t.getElement&&t.getElement(); if(!el) return; el.style.visibility=''; items.push({el, f:x.feature}); }); }catch(_){} });
-  items.forEach(it=>{ it.r=it.el.getBoundingClientRect(); });
-  const C=96, grid=new Map();
-  items.forEach(it=>{
-    const r=it.r; if(it.f) mkLabelHidden.delete(it.f);
-    if(!r.width || r.right<mr.left || r.left>mr.right || r.bottom<mr.top || r.top>mr.bottom) return;
-    const x0=Math.floor(r.left/C), x1=Math.floor(r.right/C), y0=Math.floor(r.top/C), y1=Math.floor(r.bottom/C);
-    let hit=false;
-    for(let x=x0;x<=x1&&!hit;x++) for(let y=y0;y<=y1&&!hit;y++){ const a=grid.get(x+':'+y); if(!a) continue;
-      for(let i=0;i<a.length;i++){ const o=a[i]; if(r.left<o.right+2 && r.right+2>o.left && r.top<o.bottom+1 && r.bottom+1>o.top){ hit=true; break; } } }
-    if(hit){ it.el.style.visibility='hidden'; if(it.f) mkLabelHidden.add(it.f); return; }
-    for(let x=x0;x<=x1;x++) for(let y=y0;y<=y1;y++){ const k=x+':'+y; let a=grid.get(k); if(!a){ a=[]; grid.set(k,a); } a.push(r); }
-  });
-}
+let mkDeclRaf=0, mkDeclT=0, mkLabelMgr=null;
+function mkLabels(){ return mkLabelMgr || (mkLabelMgr=momLabels(L, mkMap, mkLabelHidden)); }   /* 2.3.5 */
+function mkDeclutterLabels(){ if(mkLabelMgr) mkLabelMgr.place(); }
 /* once on the next frame, and once more when a redraw has settled (labels are put in place a moment after their layer) */
 function mkDeclutterSoon(){
   const run=()=>{ try{ mkDeclutterLabels(); }catch(_){} };
@@ -10162,11 +10232,13 @@ function renderLabelsTab(){
       <div class="field" style="max-width:110px;"><label>Offset (px)</label><input type="number" id="lbOffset" value="${lb.offset==null?8:lb.offset}" min="0" max="60"></div>
     </div>
     <div class="checkline"><input type="checkbox" id="lbNoOverlap" ${lb.noOverlap?'checked':''}><label for="lbNoOverlap" style="margin:0;color:var(--text);">Hide labels that overlap</label></div>
-    <div class="kv">Hidden labels come back as you zoom in. Web maps, share links and atlas pages still show every label.</div>`;
+    <div class="kv">Hidden labels come back as you zoom in. Web maps, share links and atlas pages do the same.</div>`;
   const g=id=>document.getElementById(id);
   const rl=()=>{ renderLayer(lyr); renderFirstSteps(); };
-  g('lbOn').onchange=()=>{ lb.enabled=g('lbOn').checked; rl(); };
-  g('lbField').onchange=()=>{ lb.field=g('lbField').value||null; rl(); };
+  /* 2.3.5: a big point layer starts with overlapping labels hidden; the box can be unticked */
+  const big=()=>{ if(lb.enabled && lb.field && lb.noOverlap==null && lyr.geom==='point' && lyr.geojson.features.length>500){ lb.noOverlap=true; g('lbNoOverlap').checked=true; toast('This layer has many points, so labels that overlap are hidden. You can change this under Labels.', 5000); } };
+  g('lbOn').onchange=()=>{ const was=lb.enabled&&lb.field; lb.enabled=g('lbOn').checked; if(!was) big(); rl(); };
+  g('lbField').onchange=()=>{ const was=lb.enabled&&lb.field; lb.field=g('lbField').value||null; if(!was) big(); rl(); };
   g('lbFont').onchange=()=>{ lb.font=g('lbFont').value; if(isGoogleFont(lb.font)) ensureGoogleFonts(); rl(); };
   g('lbSize').onchange=()=>{ lb.size=+g('lbSize').value||11; rl(); };
   /* label colour only needs the label CSS, not a redraw */
@@ -15505,7 +15577,7 @@ function projViewer(D){
   function draw(){
     W=wrap.clientWidth||600; H=wrap.clientHeight||400; dpr=Math.min(window.devicePixelRatio||1,2);
     cnv.width=Math.round(W*dpr); cnv.height=Math.round(H*dpr);
-    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.setTransform(dpr,0,0,dpr,0,0); ctx._momPlaced=null;
     ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,W,H);
     var p=build(), path=d3.geoPath(p, ctx);
     ctx.save();
@@ -15567,6 +15639,11 @@ function projViewer(D){
         var lb=L.lb; ctx.font=(lb.i?'italic ':'')+(lb.b?'700 ':'400 ')+lb.s+'px '+(lb.ft||'Arial'); ctx.textAlign='center';
         lb.t.forEach(function(t){ var xy=p([t[0],t[1]]); if(!xy||!isFinite(xy[0])||!isFinite(xy[1])) return;
           if(xy[0]<-50||xy[1]<-50||xy[0]>W+50||xy[1]>H+50) return;
+          if(lb.n){ /* 2.3.5: leave out a label that would run into one already drawn, as Map Maker does */
+            var tw=ctx.measureText(String(t[2])).width/2+2, th=lb.s, pl=ctx._momPlaced||(ctx._momPlaced=[]), bx=[xy[0]-tw, xy[1]-th, xy[0]+tw, xy[1]+th*0.35];
+            if(pl.some(function(o){ return bx[0]<o[2] && bx[2]>o[0] && bx[1]<o[3] && bx[3]>o[1]; })) return;
+            pl.push(bx);
+          }
           if(lb.h){ ctx.strokeStyle='rgba(255,255,255,0.9)'; ctx.lineWidth=3; ctx.strokeText(String(t[2]),xy[0],xy[1]); }
           ctx.fillStyle=lb.c||'#22293a'; ctx.fillText(String(t[2]),xy[0],xy[1]); });
       }
@@ -18000,7 +18077,7 @@ function tierClean(T){
     off:Array.isArray(T.off)?T.off.filter(x=>typeof x==='string'&&/^[a-z_]{1,40}$/.test(x)).slice(0,40):[], m0:+T.m0||0, m1:+T.m1||0};
 }
 /* ---------- v78: version label and one-tab guard ---------- */
-const MOM_VERSION='2.3.4 · Dec 2026';
+const MOM_VERSION='2.3.5 · Dec 2026';
 window.MOM_VERSION=MOM_VERSION;
 document.querySelectorAll('.mom-ver-tag').forEach(e=>e.textContent=MOM_VERSION);
 /* Two tabs of Map-O-Matic share one browser store, and the tab that saves last
@@ -23249,7 +23326,7 @@ function projSnapshot(){
     if(lb && lb.enabled && lb.field){
       const t=[];
       visibleFeatures(lyr).forEach(f=>{ const v=(f.properties||{})[lb.field]; if(v==null||v==='') return; try{ const c=turf.center(f).geometry.coordinates; t.push([Math.round(c[0]*1e5)/1e5, Math.round(c[1]*1e5)/1e5, String(v)]); }catch(_){} });
-      L2.lb={s:lb.size, c:lb.color, ft:lb.font, b:lb.bold?1:0, i:lb.italic?1:0, h:lb.halo?1:0, t};
+      L2.lb={s:lb.size, c:lb.color, ft:lb.font, b:lb.bold?1:0, i:lb.italic?1:0, h:lb.halo?1:0, n:lb.noOverlap?1:0, t};
     }
     pLayers.push(L2);
   });
@@ -23445,11 +23522,12 @@ function po(L2){return (SW&&L2.id===SW.left)?PO.swL:(SW&&L2.id===SW.right)?PO.sw
 function E(v){return (v==null?'':String(v)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function popup(f,layer){${opts.popups ? `var p=f.properties||{},r='';if((p._cs||{}).ni)return;for(var k in p){if(k.charAt(0)==='_')continue;var v=p[k];r+='<tr><td class=\"k\">'+E(k)+'</td><td>'+((typeof v==='string'&&/^data:image\\/(jpeg|png|webp);base64,[A-Za-z0-9+\\/=]+$/.test(v))?'<img src=\"'+v+'\" alt=\"\" style=\"max-width:220px;max-height:200px;display:block\">':(typeof v==='string'&&/^data:audio\\/(webm|mp4|ogg|mpeg|aac|x-m4a|wav)(;[a-z0-9=.+-]+)*;base64,[A-Za-z0-9+\\/=]+$/.test(v))?'<audio controls preload=\"none\" src=\"'+v+'\" style=\"width:220px;height:34px;display:block\"></audio>':E(v))+'</td></tr>';}if(r)layer.bindPopup('<div class=\"cs-embed-popup\"><table>'+r+'</table></div>');` : ''}}
 function lblAnchor(lb){var d=Math.max(0,lb.o==null?8:lb.o);var P={c:['center',0,0],n:['top',0,-d],s:['bottom',0,d],e:['right',d,0],w:['left',-d,0],ne:['right',d,-d],se:['right',d,d],nw:['left',-d,-d],sw:['left',-d,d]};var p=P[lb.p]||P.ne;return{direction:p[0],offset:[p[1],p[2]]};}
-function label(f,layer,lb,li){if(!lb||!lb.f)return;if(((f.properties||{})._cs||{}).nl)return;var v=(f.properties||{})[lb.f];if(v==null||v==='')return;var a=lblAnchor(lb);layer.bindTooltip(E(v),{permanent:true,direction:a.direction,offset:a.offset,className:'cs-maplabel cs-lbl-'+li,opacity:1});}
+${layers.some(L2=>L2.lbl) ? momLabels.toString()+'\nvar LB=momLabels(L,map);' : ''}
+function label(gj,lb,li){if(!lb||!lb.f)return;var a=lblAnchor(lb);LB.add(gj,{cls:'cs-lbl-'+li,dir:a.direction,off:a.offset,hide:!!lb.n,z:function(){return li;},text:function(f){var p=f.properties||{};return (p._cs||{}).nl?null:p[lb.f];}});}
 var group=L.featureGroup().addTo(map);
 ${layers.some(L2=>L2.heat)?momHeat.toString():''}
 var DRAW=LAYERS.map(function(x,i){return [x,i];}).reverse(); /* the list is top first: draw from the bottom up */
-DRAW.forEach(function(d){var L2=d[0],li=d[1];if(L2.heat)return;var o=po(L2);var gj=L.geoJSON(L2.fc,Object.assign({style:function(f){return styleFn(f,li);},pointToLayer:function(f,ll){return ptLayer(f,ll,o);},onEachFeature:function(f,layer){popup(f,layer);label(f,layer,L2.lbl,li);}},o));gj.addTo(group);});
+DRAW.forEach(function(d){var L2=d[0],li=d[1];if(L2.heat)return;var o=po(L2);var gj=L.geoJSON(L2.fc,Object.assign({style:function(f){return styleFn(f,li);},pointToLayer:function(f,ll){return ptLayer(f,ll,o);},onEachFeature:function(f,layer){popup(f,layer);}},o));gj.addTo(group);label(gj,L2.lbl,li);});
 LAYERS.forEach(function(L2){if(L2.heat){momHeat(L,map,L2.fc.features.map(function(f){var c=f.geometry.coordinates;return [c[1],c[0],((f.properties||{})._cs||{}).w];}),L2.heat);}});
 if(SW){(function(){var mc=map.getContainer(),bar=document.createElement('div');bar.className='cs-swbar';bar.innerHTML='<div class="cs-swh" role="slider" tabindex="0" aria-label="Compare divider">⇆</div>';mc.appendChild(bar);
 [['l',SW.ln],['r',SW.rn]].forEach(function(t){if(!t[1])return;var d=document.createElement('div');d.className='cs-swtag '+t[0];d.textContent=t[0]==='l'?'◀ '+t[1]:t[1]+' ▶';mc.appendChild(d);});
@@ -23625,7 +23703,7 @@ function labelSpecFor(lyr){
   const lb=lyr.labels;
   if(!lb || !lb.enabled || !lb.field) return null;
   return {f:lb.field, s:lb.size, c:lb.color, ft:lb.font, b:lb.bold?1:0, i:lb.italic?1:0,
-          h:lb.halo?1:0, p:lb.position||'ne', o:lb.offset==null?8:lb.offset};
+          h:lb.halo?1:0, p:lb.position||'ne', o:lb.offset==null?8:lb.offset, n:lb.noOverlap?1:0};
 }
 function buildSharePayload(){
   const TS=stackTierSpec(); const layers=mkLayers.filter(l=>l.visible).flatMap(l=>embedLayersFor(l, true).map(d=>{ if(TS) d.sg=tierOfLayer(l,TS); return d; })).filter(d=>d.fc.features.length);
@@ -23776,14 +23854,14 @@ function svInjectLabelCss(li, lbl){
   document.head.appendChild(st);
   if(typeof isGoogleFont==='function' && isGoogleFont(lbl.ft) && typeof ensureGoogleFonts==='function') ensureGoogleFonts();
 }
-function svBindLabel(f, layer, lbl, li){
+let svLabelMgr=null;
+function svAddLabels(g, lbl, li){
   if(!lbl || !lbl.f) return;
-  if(((f.properties||{})._cs||{}).nl) return;   /* v95: a chart or proportional symbol on an area; the area has the label */
-  const v=(f.properties||{})[lbl.f];
-  if(v==null || v==='') return;
-  const a=labelAnchor({position:lbl.p, offset:lbl.o});
-  layer.bindTooltip(esc(v), {permanent:true, direction:a.direction, offset:a.offset,
-    className:'cs-maplabel sv-label-'+li, opacity:1});
+  const a=labelAnchor({position:lbl.p, offset:svNum(lbl.o,8,0,60)});
+  if(!svLabelMgr) svLabelMgr=momLabels(L, svMap);
+  /* nl: a chart or proportional symbol on an area; the area has the label */
+  svLabelMgr.add(g, {cls:'sv-label-'+li, dir:a.direction, off:a.offset, hide:!!lbl.n, z:()=>li,
+    text:f=>{ const p=f.properties||{}; return (p._cs||{}).nl ? null : p[lbl.f]; }});
 }
 /* a heatmap from a share link, from checked values only */
 function svHeat(L2){
@@ -23899,7 +23977,8 @@ async function enterShareViewer(){
     if(L2.heat){ const q=svHeat(L2); q.pts.forEach(p=>svHeatB.push([p[0],p[1]])); svHeats.push(q); svGroups.push({g:L.heatLayer?L.heatLayer(q.pts,{radius:q.h.r, blur:q.h.b, minOpacity:q.h.m, gradient:q.h.g}):null, lbl:null, sg:L2.sg}); return; }
     const o=svTO([0,1,2].includes(L2.sg)?L2.sg:null);
     const g=L.geoJSON(L2.fc,Object.assign({style:f=>svStyleFn(f,li), pointToLayer:(f,ll)=>svPtLayer(f,ll,o),
-      onEachFeature:(f,layer)=>{ svPopup(f,layer); svBindLabel(f,layer,L2.lbl,li); }}, o)).addTo(group);
+      onEachFeature:(f,layer)=>{ svPopup(f,layer); }}, o)).addTo(group);
+    svAddLabels(g, L2.lbl, li);
     svGroups.push({g, lbl:L2.lbl, sg:L2.sg});
   });
   try{ const b=group.getBounds(); svHeatB.forEach(p=>b.extend(p)); if(b.isValid()) svMap.fitBounds(b,{padding:[24,24]}); }catch(_){}

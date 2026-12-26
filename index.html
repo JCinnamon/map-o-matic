@@ -287,6 +287,7 @@
   .mk-mapctl a{font-size:15px;line-height:28px;text-align:center;text-decoration:none;background:#fff;}
   .mk-mapctl a.on{background:var(--teal);}
   .mk-mapctl a{display:flex !important;align-items:center;justify-content:center;} .mk-mapctl a.on{color:#fff;}
+  .leaflet-bar a.mk-zbox{display:flex;align-items:center;justify-content:center;} .leaflet-bar a.mk-zbox.on{background:var(--teal);color:#fff;}
   .leaflet-bar a.mk-zall{font-size:17px;line-height:30px;font-weight:400;}
   .mk-gctl{position:absolute;left:10px;top:10px;z-index:6;display:flex;flex-direction:column;gap:10px;}
   .mk-gbar{display:flex;flex-direction:column;background:#fff;border-radius:4px;box-shadow:0 1px 5px rgba(0,0,0,.45);}
@@ -309,7 +310,7 @@
   .mk-selfly button{display:flex;align-items:center;gap:4px;border:none;background:#fff;border-radius:4px;padding:4px 8px;font:600 12px var(--ui,system-ui);color:#222;cursor:pointer;height:26px;}
   .mk-selfly button:hover{background:#f1f4f7;} .mk-selfly button.on{background:#e8f3f1;color:var(--teal);box-shadow:inset 0 0 0 1px var(--teal);}
   .mk-selhint{font-size:11px;color:#6b7686;padding:0 6px 0 4px;}
-  #mk-center.selecting #mk-map, #mk-center.selecting #mk-map .leaflet-interactive, #mk-center.selecting .maplibregl-canvas-container{cursor:crosshair !important;}
+  #mk-center.selecting #mk-map, #mk-center.selecting #mk-map .leaflet-interactive, #mk-center.selecting .maplibregl-canvas-container, #mk-center.selecting #mk-proj{cursor:crosshair !important;}
   .mk-seldraw{position:absolute;inset:0;width:100%;height:100%;z-index:870;pointer-events:none;}
   .mk-seldraw path{fill:rgba(255,210,77,.18);stroke:#e09a00;stroke-width:1.6;stroke-dasharray:5 3;}
   #projZoomCtl button.pz-gap{margin-top:8px;border-top:none;}
@@ -1830,6 +1831,7 @@ html[data-theme=dark] .stats-table td{border-bottom:1px solid #373b41;}
         <div class="pz-bar">
         <button id="projZoomIn" title="Zoom in">+</button>
         <button id="projZoomOut" title="Zoom out">−</button>
+        <button id="projZoomBox" title="Zoom to a box you drag on the map"></button>
         <button id="projZoomAll" title="Zoom to full extent (all layers)" style="font-size:15px">✥</button>
         <button id="projPrev" class="mk-vh-prev off" title="Back to the previous view"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" style="vertical-align:middle"><path d="M13 8H3.5M7.5 3.5 3 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <button id="projNext" class="mk-vh-next off" title="Forward to the next view"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" style="vertical-align:middle"><path d="M3 8h9.5M8.5 3.5 13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -1928,7 +1930,7 @@ html[data-theme=dark] .stats-table td{border-bottom:1px solid #373b41;}
     <div class="help-pane" data-hp="quick">
     <p class="kv" style="margin-top:-4px;">Four modules, in the buttons at the top. Work saves in this browser as you go.</p>
     <div class="help-step"><b>🧭 Map Maker: build the map.</b>
-      <p><b>+ Add data</b> (GeoJSON, CSV/Excel, shapefiles, KML, GPX, online sources), then style, filter and label each layer. Each layer has a <b>Table</b> button (the field calculator is inside it); the <b>Tools</b> tab has the spatial tools. On-map buttons: globe, drag-select, measure and ⇆ swipe; the projection list has 13 more. The left panel’s <b>Basemap</b> tab sets the basemap, its opacity and parts, stacks overlays (hillshade, contours, night lights, an old map) and adds a lat/long or UTM grid; ⓘ on the map lists their sources. ☾ in the top bar switches to the dark interface.</p>
+      <p><b>+ Add data</b> (GeoJSON, CSV/Excel, shapefiles, KML, GPX, online sources), then style, filter and label each layer. Each layer has a <b>Table</b> button (the field calculator is inside it); the <b>Tools</b> tab has the spatial tools. On-map buttons: zoom to a box, globe, drag-select, measure and ⇆ swipe; the projection list has 13 more. The left panel’s <b>Basemap</b> tab sets the basemap, its opacity and parts, stacks overlays (hillshade, contours, night lights, an old map) and adds a lat/long or UTM grid; ⓘ on the map lists their sources. ☾ in the top bar switches to the dark interface.</p>
     </div>
     <div class="help-step"><b>▣ Map Composer: lay out the page.</b>
       <p>Arrange the map with a title, legend, north arrow, scale bar, text and images, or start from a template. Maps arrive from Map Maker ready to use; a map image from other software can be added with <b>Map Frame</b> and its scale calibrated. <b>View as</b> checks colours for colour blindness and greyscale print.</p>
@@ -3716,9 +3718,11 @@ function addMapToolControls(){
     const m=document.getElementById('mkMeasureBtn'); if(m) m.onclick=e=>{ e.preventDefault(); toggleMeasure(); };
     const b=document.getElementById('mkBasemapBtn'); if(b) b.onclick=e=>{ e.preventDefault(); openLeftTab('base'); };
     const cp=document.getElementById('mkCompareBtn'); if(cp) cp.onclick=e=>{ e.preventDefault(); if(swipe||document.getElementById('swipePanel')) closeCompare(); else openCompare(); };
-    const sb=document.getElementById('mkSelBtn'); if(sb) sb.onclick=e=>{ e.preventDefault(); selToolSet(!selTool); };
+    const sb=document.getElementById('mkSelBtn'); if(sb) sb.onclick=e=>{ e.preventDefault(); selToolSet(!selTool || selTool.zoom); };
     /* full extent sits with the zoom buttons */
     const zc=mkMap.zoomControl && mkMap.zoomControl.getContainer();
+    if(zc && !document.getElementById('mkZoomBoxBtn')){ const z=L.DomUtil.create('a','mk-zbox',zc); z.href='#'; z.id='mkZoomBoxBtn'; z.title='Zoom to a box you drag on the map'; z.setAttribute('role','button'); z.innerHTML=ZOOM_BOX_ICON;
+      L.DomEvent.on(z,'click',ev=>{ L.DomEvent.preventDefault(ev); L.DomEvent.stopPropagation(ev); zoomBoxToggle(); }); }
     if(zc && !document.getElementById('mkZoomAllBtn')){ const a=L.DomUtil.create('a','mk-zall',zc); a.href='#'; a.id='mkZoomAllBtn'; a.title='Zoom to full extent of the active layer'; a.setAttribute('role','button'); a.textContent='✥';
       L.DomEvent.on(a,'click',ev=>{ L.DomEvent.preventDefault(ev); L.DomEvent.stopPropagation(ev); mkZoomAll(); });
       [['mk-vh-prev','<svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" style="vertical-align:middle"><path d="M13 8H3.5M7.5 3.5 3 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>','Back to the previous view',-1],['mk-vh-next','<svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" style="vertical-align:middle"><path d="M3 8h9.5M8.5 3.5 13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>','Forward to the next view',1]].forEach(([cls,ch,ti,st])=>{ const b=L.DomUtil.create('a','mk-vh '+cls+' off',zc); b.href='#'; b.title=ti; b.setAttribute('role','button'); b.setAttribute('aria-label',ti); b.innerHTML=ch;
@@ -4021,7 +4025,8 @@ function glbAddLayer(map, id, col, lbl){
   return ids;
 }
 /* ---- v59: drag to select (box or lasso) on the flat map and the globe ---- */
-let selTool=false, selShape='rect', selDrag=null;
+let selTool=false, selShape='rect', selDrag=null;   /* selTool.zoom: the drag zooms to a box instead of selecting */
+const ZOOM_BOX_ICON='<svg width="17" height="17" viewBox="0 0 16 16" aria-hidden="true" style="vertical-align:middle"><path d="M5.5 11.5h-4v-10h12v4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.4 1.5"/><circle cx="9.9" cy="9.4" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12.2 11.7 14.8 14.3" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>';
 const GEO_FIND_ICON='<svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" style="vertical-align:middle"><circle cx="6.8" cy="6.8" r="4.3" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M10.1 10.1 14 14" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>';
 const SEL_ICONS={rect:'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2.4 1.6"/></svg>',
   lasso:'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5c3.3 0 5.5 1.6 5.5 3.7S11.3 10 8 10 2.5 8.3 2.5 6.2 4.7 2.5 8 2.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2.4 1.6"/><path d="M5 9.4c-.8 1.3-.6 3 1 4.1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>'};
@@ -4029,7 +4034,7 @@ function selTarget(){ return (typeof mkGlobe!=='undefined' && mkGlobe) ? mkGlobe
 function selButtons(){ return [document.getElementById('mkSelBtn'), document.getElementById('mkGlobeSel'), document.getElementById('projSel')].filter(Boolean); }
 function selFlyout(){
   document.querySelectorAll('.mk-selfly').forEach(x=>x.remove());
-  if(!selTool) return;
+  if(!selTool || selTool.zoom) return;
   const b=selButtons().find(x=>x.offsetParent); if(!b) return;
   const fly=document.createElement('div'); fly.className='mk-selfly';
   fly.innerHTML=['rect','lasso'].map(k=>'<button type="button" data-s="'+k+'" class="'+(selShape===k?'on':'')+'" title="'+(k==='rect'?'Box':'Lasso (freehand)')+'">'+SEL_ICONS[k]+'<span>'+(k==='rect'?'Box':'Lasso')+'</span></button>').join('')+
@@ -4040,7 +4045,22 @@ function selFlyout(){
   fly.querySelectorAll('button').forEach(x=>x.onclick=e=>{ e.preventDefault(); selShape=x.dataset.s; selButtons().forEach(y=>y.innerHTML=SEL_ICONS[selShape]);
     fly.classList.add('gone'); setTimeout(()=>fly.remove(), 180); });
 }
-function selToolSet(on){
+function zoomBoxToggle(){ selToolSet(!(selTool && selTool.zoom), true); }
+/* zoom so the dragged box (screen pixels) fills the map: flat, globe or projected */
+function zoomToBox(x0,y0,x1,y1){
+  const w=x1-x0, h=y1-y0, cx=(x0+x1)/2, cy=(y0+y1)/2;
+  if(typeof mkGlobe!=='undefined' && mkGlobe){
+    const el=mkGlobe.getContainer(), c=mkGlobe.unproject([cx,cy]), cs=a=>Math.max(0.02, Math.cos(a*Math.PI/180));
+    /* the globe is drawn larger away from the equator at the same zoom, so allow for the new latitude */
+    const z=mkGlobe.getZoom()+Math.log2(Math.min(el.clientWidth/w, el.clientHeight/h)*cs(c.lat)/cs(mkGlobe.getCenter().lat));
+    mkGlobe.easeTo({center:c, zoom:Math.min(z, mkGlobe.getMaxZoom()), duration:600});
+  } else if(typeof projActive!=='undefined' && projActive){
+    const el=document.getElementById('mk-proj'), k=Math.max(0.2, Math.min(400, projView.k*Math.min(el.clientWidth/w, el.clientHeight/h))), F=k/projView.k;
+    projView.tx=F*(projView.tx-(cx-el.clientWidth/2)); projView.ty=F*(projView.ty-(cy-el.clientHeight/2)); projView.k=k;
+    renderProjection();
+  } else mkMap.fitBounds(L.latLngBounds(mkMap.containerPointToLatLng([x0,y1]), mkMap.containerPointToLatLng([x1,y0])));
+}
+function selToolSet(on, zoom){
   on=!!on; if(on===selTool && !on) return;
   const el=selTarget();
   if(selTool){   /* tidy up the old target first */
@@ -4048,9 +4068,10 @@ function selToolSet(on){
     try{ mkMap.dragging.enable(); mkMap.boxZoom.enable(); }catch(_){}
     if(typeof mkGlobe!=='undefined' && mkGlobe){ try{ mkGlobe.dragPan.enable(); mkGlobe.dragRotate.enable(); mkGlobe.boxZoom.enable(); }catch(_){} }
   }
-  selTool = on ? {el} : false;
+  selTool = on ? {el, zoom:!!zoom} : false;
   document.getElementById('mk-center').classList.toggle('selecting', on);
-  selButtons().forEach(b=>b.classList.toggle('on', on));
+  selButtons().forEach(b=>b.classList.toggle('on', on && !zoom));
+  ['mkZoomBoxBtn','mkGlobeZbox','projZoomBox'].forEach(i=>{ const b=document.getElementById(i); if(b) b.classList.toggle('on', on && !!zoom); });
   if(on){
     if(typeof measureActive!=='undefined' && measureActive) toggleMeasure();
     if(typeof gMeas!=='undefined' && gMeas) globeMeasureToggle(false);
@@ -4059,7 +4080,7 @@ function selToolSet(on){
     if(typeof mkGlobe!=='undefined' && mkGlobe){ try{ mkGlobe.dragPan.disable(); mkGlobe.dragRotate.disable(); mkGlobe.boxZoom.disable(); }catch(_){} }
     else { try{ mkMap.dragging.disable(); mkMap.boxZoom.disable(); }catch(_){} }
     const lyr=selectedLayer();
-    toast(lyr ? 'Drag on the map to select features in “'+(lyr.style.legendTitle||prettyName(lyr.name))+'”.' : 'Make a layer active in the Layers list, then drag to select.', 3200);
+    toast(zoom ? 'Drag a box on the map to zoom in to it. Esc cancels.' : lyr ? 'Drag on the map to select features in “'+(lyr.style.legendTitle||prettyName(lyr.name))+'”.' : 'Make a layer active in the Layers list, then drag to select.', 3200);
   }
   selFlyout();
 }
@@ -4070,7 +4091,7 @@ function selDown(e){
   const el=selTool.el, r=el.getBoundingClientRect();
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('class','mk-seldraw');
   svg.innerHTML='<path d=""/>'; ((el.id==='mk-map'||el.id==='mk-proj')?el:el.parentNode).appendChild(svg);
-  selDrag={r, svg, path:svg.firstChild, pts:[[e.clientX-r.left, e.clientY-r.top]], shape:selShape, pid:e.pointerId};
+  selDrag={r, svg, path:svg.firstChild, pts:[[e.clientX-r.left, e.clientY-r.top]], shape:selTool.zoom?'rect':selShape, pid:e.pointerId};
   const move=ev=>{ if(!selDrag) return; ev.preventDefault();
     const p=[ev.clientX-r.left, ev.clientY-r.top];
     if(selDrag.shape==='rect'){ selDrag.pts[1]=p; }
@@ -4085,6 +4106,8 @@ function selDown(e){
     const ring=selRing(d); if(ring.length<3) return;
     const xs=ring.map(q=>q[0]), ys=ring.map(q=>q[1]);
     if(Math.max(...xs)-Math.min(...xs)<4 && Math.max(...ys)-Math.min(...ys)<4) return;
+    if(selTool && selTool.zoom){ if(ev.type==='pointercancel') return;
+      selToolSet(false); zoomToBox(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)); return; }
     selApply(ring, ev.altKey?'remove':(ev.shiftKey||ev.ctrlKey||ev.metaKey)?'add':'set');
   };
   window.addEventListener('pointermove', move, true); window.addEventListener('pointerup', up, true); window.addEventListener('pointercancel', up, true);
@@ -4460,6 +4483,7 @@ function globeOpen(){
     host=document.createElement('div'); host.id='mk-globe';
     host.innerHTML='<div id="mk-globe-map"></div>'+
       '<div class="mk-gctl"><div class="mk-gbar"><button type="button" id="mkGlobeZin" title="Zoom in">+</button><button type="button" id="mkGlobeZout" title="Zoom out">−</button>'+
+        '<button type="button" id="mkGlobeZbox" title="Zoom to a box you drag on the map">'+ZOOM_BOX_ICON+'</button>'+
         '<button type="button" id="mkGlobeWorld" title="Zoom to full extent (whole globe)">✥</button><button type="button" class="mk-vh-prev off" id="mkGlobePrev" title="Back to the previous view"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" style="vertical-align:middle"><path d="M13 8H3.5M7.5 3.5 3 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="mk-vh-next off" id="mkGlobeNext" title="Forward to the next view"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" style="vertical-align:middle"><path d="M3 8h9.5M8.5 3.5 13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" id="mkGlobeNorth" title="Tilt and rotate"><i><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 11 8H5z" fill="#d23c3c"/><path d="M8 14.5 5 8h6z" fill="#8a94a3"/></svg></i></button></div>'+
         '<div class="mk-gbar"><button type="button" id="mkGlobeFind" class="geo-find" title="Go to place" aria-haspopup="dialog">'+GEO_FIND_ICON+'</button><button type="button" id="mkGlobeSel" title="Select features by dragging a box or lasso">'+SEL_ICONS[selShape]+'</button><button type="button" id="mkGlobeFlat" class="on" title="Back to the flat map">🌐</button>'+
         '<button type="button" id="mkGlobeMeasure" title="Measure distance (great-circle)">📏</button><button type="button" class="mk-fs-btn" title="Full screen (map only)"></button></div></div>'+
@@ -4477,7 +4501,8 @@ function globeOpen(){
     host.querySelector('#mkGlobeZout').onclick=()=>{ if(mkGlobe) mkGlobe.zoomOut({duration:300}); };
     host.querySelector('#mkGlobeNorth').onclick=e=>{ if(mkGlobe) glbOrientPanel(mkGlobe, e.currentTarget); };
     host.querySelector('#mkGlobeMeasure').onclick=()=>globeMeasureToggle();
-    host.querySelector('#mkGlobeSel').onclick=()=>selToolSet(!selTool);
+    host.querySelector('#mkGlobeSel').onclick=()=>selToolSet(!selTool || selTool.zoom);
+    host.querySelector('#mkGlobeZbox').onclick=()=>zoomBoxToggle();
     host.querySelector('#mkGlobeFind').onclick=e=>{ e.stopPropagation(); geoPopToggle(e.currentTarget); };
   }
   host.style.display='block';
@@ -17701,7 +17726,9 @@ function projMeasureToggle(force){
   q('projNext').onclick=e=>{ e.stopPropagation(); vhGo(1); };
   q('projFind').onclick=e=>{ e.stopPropagation(); geoPopToggle(q('projFind')); };
   q('projSel').innerHTML=SEL_ICONS[selShape];
-  q('projSel').onclick=e=>{ e.stopPropagation(); if(pMeas) projMeasureToggle(false); selToolSet(!selTool); };
+  q('projSel').onclick=e=>{ e.stopPropagation(); if(pMeas) projMeasureToggle(false); selToolSet(!selTool || selTool.zoom); };
+  q('projZoomBox').innerHTML=ZOOM_BOX_ICON;
+  q('projZoomBox').onclick=e=>{ e.stopPropagation(); zoomBoxToggle(); };
   q('projGlobe').onclick=e=>{ e.stopPropagation(); toggleGlobeView(); };
   q('projMeasure').onclick=e=>{ e.stopPropagation(); projMeasureToggle(); };
 })();
@@ -18259,7 +18286,7 @@ function tierClean(T){
     off:Array.isArray(T.off)?T.off.filter(x=>typeof x==='string'&&/^[a-z_]{1,40}$/.test(x)).slice(0,40):[], m0:+T.m0||0, m1:+T.m1||0};
 }
 /* ---------- v78: version label and one-tab guard ---------- */
-const MOM_VERSION='2.4.0 · Dec 2026';
+const MOM_VERSION='2.4.1 · Dec 2026';
 window.MOM_VERSION=MOM_VERSION;
 document.querySelectorAll('.mom-ver-tag').forEach(e=>e.textContent=MOM_VERSION);
 /* Two tabs of Map-O-Matic share one browser store, and the tab that saves last

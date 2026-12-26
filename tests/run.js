@@ -38,6 +38,23 @@ check('GeoJSON shape on its own', async t => { const r = await drop(t, 'a.geojso
 check('TopoJSON is named', async t => { const r = await drop(t, 'a.json', '{"type":"Topology","objects":{},"arcs":[]}'); assert.equal(r.n, 0); assert.match(r.toast, /TopoJSON/); });
 check('KML numbers', async t => { const r = await drop(t, 'a.kml', '<kml xmlns="http://www.opengis.net/kml/2.2"><Document>' + [5, 7].map(v => '<Placemark><name>p' + v + '</name><ExtendedData><Data name="v"><value>' + v + '</value></Data></ExtendedData><Point><coordinates>' + v + ',2</coordinates></Point></Placemark>').join('') + '</Document></kml>'); assert.equal(r.n, 2); assert.strictEqual(r.f[0][1].v, 5); });
 
+/* ---------- map buttons ---------- */
+/* drag a box over the middle-right of the map, then say how far its centre ended up from the map's centre and how much closer the view is */
+const boxDrag = async (t, btn, view) => { const at = await t.p.evaluate(v => { __ev('selToolSet(false)'); const r = document.getElementById('mk-map').getBoundingClientRect(), q = document.getElementById('mk-proj').getBoundingClientRect(); return v === 'proj' ? [q.left, q.top, q.width, q.height] : [r.left, r.top, r.width, r.height]; }, view);
+  const [L, T, W, H] = at, x0 = W * .5, y0 = H * .3, x1 = W * .7, y1 = H * .5;
+  const geo = `(p=>${view === 'globe' ? "(c=>[c.lng,c.lat])(mkGlobe.unproject(p))" : view === 'proj' ? 'projLastProjection.invert(p)' : "(c=>[c.lng,c.lat])(mkMap.containerPointToLatLng(p))"})`;
+  const scr = `(c=>${view === 'globe' ? "(p=>[p.x,p.y])(mkGlobe.project(c))" : view === 'proj' ? 'projLastProjection(c)' : "(p=>[p.x,p.y])(mkMap.latLngToContainerPoint([c[1],c[0]]))"})`;
+  const c = await t.p.evaluate(s => __ev(s), `[${geo}([${(x0 + x1) / 2},${(y0 + y1) / 2}]),${geo}([${x0},${y0}]),${geo}([${x1},${y1}])]`);
+  await t.p.click(btn); const on = await t.p.evaluate(b => document.querySelector(b).classList.contains('on'), btn);
+  await t.p.mouse.move(L + x0, T + y0); await t.p.mouse.down(); await t.p.mouse.move(L + x1 - 20, T + y1 - 20); await t.p.mouse.move(L + x1, T + y1); await t.p.mouse.up(); await t.p.waitForTimeout(1300);
+  const q = await t.p.evaluate(s => __ev(s), `${JSON.stringify(c)}.map(${scr})`), off = await t.p.evaluate(() => __ev('selTool===false'));
+  return { on, off, dx: Math.abs(q[0][0] - W / 2) / W, dy: Math.abs(q[0][1] - H / 2) / H, fill: Math.max(Math.abs(q[2][0] - q[1][0]) / W, Math.abs(q[2][1] - q[1][1]) / H) }; };
+const boxOk = r => { assert.ok(r.on && r.off, JSON.stringify(r)); assert.ok(r.dx < .06 && r.dy < .06 && r.fill > .45 && r.fill < 1.1, JSON.stringify(r)); };
+check('Zoom to a box: flat map', async t => { await t.p.evaluate(() => { clr(); __ev('switchModule("maker")'); __ev('mkMap').setView([20, 0], 3, { animate: false }); }); await t.p.waitForTimeout(500); boxOk(await boxDrag(t, '#mkZoomBoxBtn', 'flat')); });
+check('Zoom to a box: projected map', async t => { await t.p.evaluate(async () => { mk([sq(0, 0, 9, {}), sq(-60, 30, 9, {})], 'p'); __ev('setProjectionMode(Object.keys(PROJ_DEFS).find(k=>PROJ_DEFS[k].kind==="world"))'); await W(900); });
+  try { boxOk(await boxDrag(t, '#projZoomBox', 'proj')); } finally { await t.p.evaluate(async () => { __ev('setProjectionMode("mercator-edit")'); await W(400); }); } });
+check('Zoom to a box and select do not clash', async t => { const r = await t.p.evaluate(() => { const z = document.getElementById('mkZoomBoxBtn'), s = document.getElementById('mkSelBtn'), o = []; const st = () => o.push([z.classList.contains('on'), s.classList.contains('on')].map(Number).join('')); z.click(); st(); s.click(); st(); z.click(); st(); z.click(); st(); return o; }); assert.deepEqual(r, ['10', '01', '10', '00']); });
+
 /* ---------- styling and legends ---------- */
 check('Classes: repeated and single values', async t => { const r = await t.p.evaluate(() => { const o = {}; const run = (k, vals) => { clr(); const l = mk(vals.map((v, i) => sq(i * 2 % 100, 0, 1, { v })), k); Object.assign(l.style, { mode: 'grad', field: 'v', method: 'quantile', classes: 5 }); __ev('renderLayer(mkLayers[0]);computeClassification(mkLayers[0])'); o[k] = { b: l._breaks, note: l._classNote, leg: __ev('legendSpecForLayer(mkLayers[0])').items.map(i => i.label) }; };
   run('zeros', [...Array(50)].map((_, i) => i < 40 ? 0 : i)); run('single', [5, 5, 5]); run('even', [...Array(50)].map((_, i) => i)); return o; });
